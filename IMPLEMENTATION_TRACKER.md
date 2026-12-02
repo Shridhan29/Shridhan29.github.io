@@ -200,9 +200,10 @@ Nothing here blocks Phase 0. Items marked **[!]** block the phase named beside t
 *Goal: the details that get it nominated. Est. 3 days.*
 
 - [x] **5.1 Preloader** — deliberately not a blocking screen: the page is readable the moment it paints, which is what Lighthouse and a recruiter both measure. The canvas fades in behind it once `Warmup` has compiled every shader and two real frames have drawn, so the reveal never shows programs compiling. A 1 px accent line at the top follows drei's `useProgress` — real texture downloads as staged layers load, never a timer. Both live in the lazy chunk
-- [~] **5.2 Custom cursor** — magnetic on interactive elements; disabled on touch
+- [x] **5.2 Custom cursor** — magnetic on interactive elements; disabled on touch
   - [x] Magnetic pull on the hero's two buttons: `src/dom/motion/useMagnet.ts`, written after React Bits' `Magnet` rather than copied. Writes `transform` directly (no re-renders); only for a fine pointer that can hover, never with reduced motion
   - [-] A replacement cursor: cut. D11 already rejected cursor gimmicks, and hiding the system cursor costs precision and accessibility for a portfolio whose content is text
+  - [x] A decorative ring that trails the system cursor (2026-11-27, `scroll_web`): `src/dom/ui/Cursor.tsx`. The system cursor stays; the ring is `aria-hidden`, takes no pointer events, appears only after mouse movement and is off with reduced motion
 - [x] **5.3 Micro-interactions** — link hovers, button states, scroll hint, layer-entry text reveals
   - [x] One-time decode of the hero role line — `src/dom/motion/DecodeText.tsx`. Screen readers get the real text from a visually hidden copy (`aria-label` on a plain span is not reliably announced); reduced motion shows it plain
   - [x] Hero stats count up once when in view — `src/dom/motion/CountUp.tsx`, no `motion`. The final value is always in the DOM for screen readers and crawlers
