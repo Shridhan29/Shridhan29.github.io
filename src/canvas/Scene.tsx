@@ -10,7 +10,7 @@ import { Staged } from './Staged'
 import { ScreenCards } from './ScreenCards'
 import { ReelWall } from './ReelWall'
 import { Toolkit } from './layers/Toolkit'
-import { Beacon } from './layers/Beacon'
+import { ContactPhone } from './layers/ContactPhone'
 import { Stats } from './Stats'
 import { Warmup } from './Warmup'
 import { Cloud } from './layers/Cloud'
@@ -101,8 +101,8 @@ export default function Scene() {
             <Staged stage="cloud" index={5}>
               <Cloud layer={LAYERS[5]} index={5} />
             </Staged>
-            <Staged stage="beacon" index={5}>
-              <Beacon layer={LAYERS[5]} index={5} />
+            <Staged stage="contact" index={5}>
+              <ContactPhone layer={LAYERS[5]} index={5} />
             </Staged>
           </Suspense>
         </Canvas>

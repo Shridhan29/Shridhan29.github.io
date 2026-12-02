@@ -119,12 +119,12 @@ export function Contact() {
             </li>
           </ul>
           {/* The form is taller than these details: on desktop the space under them
-              holds the beacon, sending the page's last signal. Decorative. */}
+              holds a phone receiving a message (ContactPhone). Decorative. */}
           {CAN_RENDER_3D && (
             <div
-              data-stage="beacon"
+              data-stage="contact"
               aria-hidden
-              className="mt-6 hidden h-[min(46vh,420px)] min-h-[300px] lg:block scene-off:hidden"
+              className="mt-6 hidden h-[min(56vh,520px)] min-h-[340px] lg:block scene-off:hidden"
             />
           )}
         </div>
