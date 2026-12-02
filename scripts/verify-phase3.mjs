@@ -427,14 +427,18 @@ try {
     await page.goto(`${preview.base}/`, { waitUntil: 'networkidle0', timeout: 60_000 })
     await sleep(2500)
     const state = await page.evaluate(() => {
-      const stages = [...document.querySelectorAll('[data-stage]')]
+      // The reel's frame is a stage too, but never an empty one: without the
+      // scene it shows its flat wall, which must then be visible.
+      const stages = [...document.querySelectorAll('[data-stage]:not([data-stage="reel"])')]
       const row = [...document.querySelectorAll('#truuna ul')].find((u) => u.querySelector('img'))
+      const reel = document.querySelector('[data-stage="reel"] .reel-rows')
       return {
         text: document.body.innerText.length,
         canvas: document.querySelectorAll('canvas').length,
         shownStages: stages.filter((el) => el.getBoundingClientRect().height > 0).length,
         rowHeight: row ? row.getBoundingClientRect().height : 0,
         sceneOff: document.documentElement.hasAttribute('data-scene-off'),
+        reelShown: !reel || getComputedStyle(reel).visibility === 'visible',
       }
     })
     check(
@@ -445,8 +449,8 @@ try {
     check('the page still renders its content', state.text > 2000, `${state.text} characters`)
     check(
       'no empty stages; screenshot galleries still shown',
-      state.shownStages === 0 && state.rowHeight > 100 && state.sceneOff,
-      `${state.shownStages} stages shown, TRUUNA row ${Math.round(state.rowHeight)} px`,
+      state.shownStages === 0 && state.rowHeight > 100 && state.sceneOff && state.reelShown,
+      `${state.shownStages} stages shown, TRUUNA row ${Math.round(state.rowHeight)} px, reel wall ${state.reelShown ? 'shown' : 'hidden'}`,
     )
     await page.close()
   }

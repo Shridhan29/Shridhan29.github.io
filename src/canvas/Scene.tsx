@@ -7,6 +7,8 @@ import { CameraRig } from './CameraRig'
 import { Effects } from './Effects'
 import { Lighting } from './Lighting'
 import { Staged } from './Staged'
+import { ScreenCards } from './ScreenCards'
+import { ReelWall } from './ReelWall'
 import { Toolkit } from './layers/Toolkit'
 import { Beacon } from './layers/Beacon'
 import { Stats } from './Stats'
@@ -67,6 +69,10 @@ export default function Scene() {
         >
           <Suspense fallback={null}>
             <CameraRig />
+            {/* The page's screenshots as 3D cards, over every layer. */}
+            <ScreenCards />
+            {/* The wall of screenshots that opens Work. */}
+            <ReelWall />
             <Stats />
             <Lighting />
             <Effects />

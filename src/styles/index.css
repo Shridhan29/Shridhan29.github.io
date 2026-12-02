@@ -758,3 +758,28 @@ a:focus-visible > .link-arrow {
     translate: none;
   }
 }
+
+/* A screenshot frame the scene draws as a 3D card (src/canvas/ScreenCards.tsx):
+   the frame stays for layout, clicks and focus, but shows nothing of its own.
+   Set only once the card has drawn, and ignored if the scene fails. */
+html:not([data-scene-off]) [data-shot3d][data-in-3d] {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+html:not([data-scene-off]) [data-shot3d][data-in-3d] :is(img, span, button) {
+  background: none;
+}
+html:not([data-scene-off]) [data-shot3d][data-in-3d] :is(img, [aria-hidden]) {
+  opacity: 0;
+}
+
+/* The reel's frame once the 3D wall has drawn into it: the frame shows the
+   scene through it, and the flat rows are put away. */
+html:not([data-scene-off]) .reel-frame[data-in-3d] {
+  background: transparent;
+}
+html:not([data-scene-off]) .reel-frame[data-in-3d] .reel-rows {
+  visibility: hidden;
+}

@@ -10,36 +10,8 @@
  * are the 3D layers' textures, which the phase3 checks expect to wait.
  */
 
-type Tile = { src: string; phone?: boolean }
-
-const web = (dir: string, slug: string): Tile => ({ src: `/img/${dir}/${slug}-800.avif` })
-const phone = (slug: string): Tile => ({ src: `/img/truuna/${slug}-420.avif`, phone: true })
-
-const ROWS: Tile[][] = [
-  [
-    web('aashman.in', '02-home'),
-    web('dms', '02-point-of-sale'),
-    web('urja', '02-category'),
-    web('aashman.in', '05-products'),
-    web('dms', '03-dashboard'),
-  ],
-  [
-    phone('01-language'),
-    web('urja', '03-language'),
-    phone('02-login-otp'),
-    phone('03-configurator'),
-    web('aashman.in', '04-services'),
-    phone('04-booking-summary'),
-    phone('05-order-timeline'),
-  ],
-  [
-    web('dms', '04-admin'),
-    web('urja', '04-tour-options'),
-    web('aashman.in', '03-about'),
-    web('urja', '05-tour-progress'),
-    web('dms', '01-login'),
-  ],
-]
+import { ROWS } from '@/data/reel'
+import { CAN_RENDER_3D } from '@/tier'
 
 export function Reel() {
   return (
@@ -47,8 +19,13 @@ export function Reel() {
       <div className="pin-sticky flex items-center justify-center">
         {/* Full-bleed: out of the shell's padding to the viewport edges. */}
         <div className="relative mx-[calc(50%-50vw)] flex w-screen justify-center">
-          <div className="reel-frame relative h-[min(78vh,760px)] w-[calc(100vw-48px)] overflow-hidden rounded-2xl border border-line bg-ink shadow-[0_40px_120px_-40px_rgb(77_124_254/0.35)]">
-            <div className="absolute inset-[-20%] flex flex-col justify-center gap-5 [transform:rotate(-8deg)]">
+          {/* Where the scene runs, the wall is drawn in 3D into this frame
+              (src/canvas/ReelWall.tsx) and the flat rows below are hidden. */}
+          <div
+            data-stage={CAN_RENDER_3D ? 'reel' : undefined}
+            className="reel-frame relative h-[min(78vh,760px)] w-[calc(100vw-48px)] overflow-hidden rounded-2xl border border-line bg-ink shadow-[0_40px_120px_-40px_rgb(77_124_254/0.35)]"
+          >
+            <div className="reel-rows absolute inset-[-20%] flex flex-col justify-center gap-5 [transform:rotate(-8deg)]">
               {ROWS.map((row, r) => (
                 <div
                   key={r}

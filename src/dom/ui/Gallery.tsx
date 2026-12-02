@@ -181,12 +181,17 @@ function PhoneItem({ project, shot, onOpen }: ItemProps) {
   return (
     // `relative` keeps anything absolutely positioned inside the scroller, so
     // nothing escapes overflow-x and widens the page on phones.
-    <li className="relative w-[46vw] max-w-[220px] shrink-0 snap-start sm:w-[220px] xl:w-[240px] xl:max-w-[240px]">
+    <li
+      data-phone
+      className="relative w-[46vw] max-w-[220px] shrink-0 snap-start sm:w-[220px] xl:w-[240px] xl:max-w-[240px]"
+    >
       <figure className="group">
         <button
           type="button"
           onClick={onOpen}
           aria-label={`Enlarge: ${shot.alt}`}
+          // Drawn as a 3D card where the scene runs (src/canvas/ScreenCards.tsx).
+          data-shot3d
           className="shot-frame block w-full rounded-[1.4rem] p-1.5"
         >
           <Picture
@@ -212,7 +217,10 @@ function WebItem({ project, shot, onOpen }: ItemProps) {
       <figure className="group flex h-full flex-col">
         {/* The frame holds the browser bar and the button; the bar sits outside
             the button so its address is not read as part of the button's name. */}
-        <div className="shot-frame flex w-full flex-1 flex-col overflow-hidden rounded-xl">
+        <div
+          data-shot3d
+          className="shot-frame flex w-full flex-1 flex-col overflow-hidden rounded-xl"
+        >
           <span
             aria-hidden
             className="grid grid-cols-[auto_1fr_auto] items-center gap-3 border-b border-line px-3 py-2"
