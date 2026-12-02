@@ -27,152 +27,124 @@ const caption = 'text-[0.8rem] leading-snug text-mist'
 export function Gallery({ project }: { project: Project }) {
   const [open, setOpen] = useState<number | null>(null)
   const phone = project.shots[0]?.kind === 'phone'
+  const track = useRef<HTMLDivElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLUListElement>(null)
-  const { canPrev, canNext, page, dragged } = useStrip(strip)
+  useScrollStrip(track, frame, strip)
 
   return (
-    <>
-      <div className="mb-5 flex items-center justify-between gap-4">
-        <h4 className="font-mono text-xs tracking-[0.16em] text-mist uppercase">
+    <div ref={track} className="strip-track">
+      <div ref={frame} className="strip-frame">
+        <h4 className="mb-5 font-mono text-xs tracking-[0.16em] text-mist uppercase">
           Screens
           <span className="ml-3 tracking-normal normal-case">
             {project.shots.length}
             <span className="hidden sm:inline"> · select to enlarge</span>
           </span>
         </h4>
-        {(canPrev || canNext) && (
-          <div className="flex gap-2">
-            <StripButton label="Scroll screens back" disabled={!canPrev} onClick={() => page(-1)}>
-              <Chevron flip />
-            </StripButton>
-            <StripButton label="Scroll screens forward" disabled={!canNext} onClick={() => page(1)}>
-              <Chevron />
-            </StripButton>
-          </div>
-        )}
+        <ul
+          ref={strip}
+          className="gallery-scroller -mx-1 flex gap-4 overflow-x-auto px-1 pt-1 pb-4 md:gap-6"
+          // A row that scrolls sideways must be reachable without a pointer: focus
+          // it and the arrow keys scroll it (6.5, axe scrollable-region-focusable).
+          tabIndex={0}
+          aria-label={`${project.name} screens, scrollable`}
+        >
+          {project.shots.map((shot, i) => {
+            const openShot = () => setOpen(i)
+            return phone ? (
+              <PhoneItem key={shot.slug} project={project} shot={shot} onOpen={openShot} />
+            ) : (
+              <WebItem key={shot.slug} project={project} shot={shot} onOpen={openShot} />
+            )
+          })}
+        </ul>
       </div>
-      <ul
-        ref={strip}
-        className="gallery-scroller -mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto px-1 pt-1 pb-4 md:gap-6 data-[dragging]:cursor-grabbing data-[dragging]:snap-none"
-        // A row that scrolls sideways must be reachable without a pointer: focus
-        // it and the arrow keys scroll it (6.5, axe scrollable-region-focusable).
-        tabIndex={0}
-        aria-label={`${project.name} screens, scrollable`}
-      >
-        {project.shots.map((shot, i) => {
-          // A drag that ends on a screenshot is not a click on it.
-          const openShot = () => !dragged() && setOpen(i)
-          return phone ? (
-            <PhoneItem key={shot.slug} project={project} shot={shot} onOpen={openShot} />
-          ) : (
-            <WebItem key={shot.slug} project={project} shot={shot} onOpen={openShot} />
-          )
-        })}
-      </ul>
       <Lightbox project={project} index={open} onChange={setOpen} />
-    </>
+    </div>
   )
 }
 
 /**
- * Arrow state, paging and mouse drag for a horizontal strip. Touch and
- * trackpads scroll it natively; only a mouse needs dragging added.
+ * Scrolling the page plays the strip. Its frame holds in the middle of the
+ * viewport (sticky) for a stretch of page scroll, and across that stretch each
+ * screen in turn is put forward (`data-active` on its item, which the 3D cards
+ * lift and light while the others dim) while the strip slides to keep it in
+ * view. A strip whose screens all fit still holds and steps through them; one
+ * that overflows also slides from its first screen to its last. No buttons,
+ * no dragging. The strip stays a real scroller, so keyboard and touch still
+ * move it.
  */
-function useStrip(ref: React.RefObject<HTMLUListElement | null>) {
-  const [ends, setEnds] = useState({ canPrev: false, canNext: false })
-  const moved = useRef(0)
-
+function useScrollStrip(
+  trackRef: React.RefObject<HTMLDivElement | null>,
+  frameRef: React.RefObject<HTMLDivElement | null>,
+  stripRef: React.RefObject<HTMLUListElement | null>,
+) {
   useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const update = () =>
-      setEnds({
-        canPrev: el.scrollLeft > 4,
-        canNext: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
-      })
-    update()
-    el.addEventListener('scroll', update, { passive: true })
-    const observer = new ResizeObserver(update)
-    observer.observe(el)
+    const track = trackRef.current
+    const frame = frameRef.current
+    const strip = stripRef.current
+    if (!track || !frame || !strip) return
+    const items = [...strip.children] as HTMLElement[]
+    /** Strip pixels moved per pixel of page scroll: a little faster than the page. */
+    const SPEED = 1.5
+    /** Page scroll per screen, in viewport heights, when the strip barely slides. */
+    const PER_SCREEN = 0.32
+    let extra = 0
+    let run = 0
+    let top = 0
+    let active = -1
+    let raf = 0
 
-    let start: { x: number; left: number } | null = null
-    const down = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse' || e.button !== 0) return
-      start = { x: e.clientX, left: el.scrollLeft }
-      moved.current = 0
+    const measure = () => {
+      extra = Math.max(0, strip.scrollWidth - strip.clientWidth)
+      run =
+        items.length > 1
+          ? Math.max(extra / SPEED, items.length * PER_SCREEN * window.innerHeight)
+          : 0
+      // Hold the frame centred in the viewport, below the nav.
+      top = Math.max(88, (window.innerHeight - frame.offsetHeight) / 2)
+      if (run > 0) {
+        track.style.height = `${frame.offsetHeight + run}px`
+        frame.style.position = 'sticky'
+        frame.style.top = `${top}px`
+      } else {
+        track.style.height = ''
+        frame.style.position = ''
+        frame.style.top = ''
+      }
+      update()
     }
-    const move = (e: PointerEvent) => {
-      if (!start) return
-      const dx = e.clientX - start.x
-      moved.current = Math.max(moved.current, Math.abs(dx))
-      if (moved.current > 5) {
-        el.dataset.dragging = ''
-        el.scrollLeft = start.left - dx
+    const update = () => {
+      raf = 0
+      if (run <= 0) return
+      const progress = Math.min(1, Math.max(0, (top - track.getBoundingClientRect().top) / run))
+      strip.scrollLeft = progress * extra
+      // Outside the held stretch no screen is put forward.
+      const inside = progress > 0 && progress < 1
+      const next = inside ? Math.min(items.length - 1, Math.floor(progress * items.length)) : -1
+      if (next !== active) {
+        items[active]?.removeAttribute('data-active')
+        items[next]?.setAttribute('data-active', '')
+        active = next
+        strip.toggleAttribute('data-playing', next >= 0)
       }
     }
-    const up = () => {
-      if (!start) return
-      start = null
-      // Snapping resumes from where the drag left the strip. The click that
-      // follows this pointerup has been dispatched by the next task, so the
-      // drag distance is cleared then, ready for a keyboard Enter.
-      delete el.dataset.dragging
-      setTimeout(() => (moved.current = 0))
-    }
-    el.addEventListener('pointerdown', down)
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    // A cancelled drag (the window lost focus, a context menu opened) ends it too.
-    window.addEventListener('pointercancel', up)
-    // Images drag as files by default, which would end the drag at once.
-    const noNativeDrag = (e: DragEvent) => e.preventDefault()
-    el.addEventListener('dragstart', noNativeDrag)
+    const schedule = () => (raf ||= requestAnimationFrame(update))
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(strip)
+    observer.observe(frame)
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', measure)
     return () => {
-      el.removeEventListener('scroll', update)
+      cancelAnimationFrame(raf)
       observer.disconnect()
-      el.removeEventListener('pointerdown', down)
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
-      el.removeEventListener('dragstart', noNativeDrag)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', measure)
     }
-  }, [ref])
-
-  const page = useCallback(
-    (d: number) => {
-      const el = ref.current
-      if (!el) return
-      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-      el.scrollBy({ left: d * el.clientWidth * 0.8, behavior: reduce ? 'auto' : 'smooth' })
-    },
-    [ref],
-  )
-
-  return { ...ends, page, dragged: () => moved.current > 5 }
-}
-
-function StripButton({
-  label,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string
-  disabled: boolean
-  onClick: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="grid size-11 place-items-center rounded-full border border-line-strong bg-accent text-white transition hover:shadow-[0_0_0_4px_rgb(77_124_255/0.2)] disabled:cursor-default disabled:border-line disabled:bg-white/[0.03] disabled:text-mist disabled:shadow-none"
-    >
-      {children}
-    </button>
-  )
+  }, [trackRef, frameRef, stripRef])
 }
 
 type ItemProps = { project: Project; shot: Shot; onOpen: () => void }

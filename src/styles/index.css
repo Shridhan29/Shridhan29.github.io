@@ -783,3 +783,13 @@ html:not([data-scene-off]) .reel-frame[data-in-3d] {
 html:not([data-scene-off]) .reel-frame[data-in-3d] .reel-rows {
   visibility: hidden;
 }
+
+/* A strip played by scroll: the screen put forward is full strength, the rest
+   step back. The 3D cards do their own version; this is for the flat strip
+   (phones, the plain view) and the captions under the cards. */
+.gallery-scroller > li {
+  transition: opacity 0.35s ease;
+}
+.gallery-scroller[data-playing] > li:not([data-active]) {
+  opacity: 0.45;
+}

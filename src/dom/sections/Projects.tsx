@@ -78,50 +78,32 @@ function Highlights({ items }: { items: string[] }) {
   )
 }
 
-function Bullets({ items }: { items: string[] }) {
-  return (
-    <ul className="max-w-[72ch] space-y-3">
-      {items.map((h) => (
-        <li key={h.slice(0, 24)} className="flex gap-3 text-[0.9rem] leading-relaxed text-mist">
-          <span aria-hidden className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-line-strong" />
-          {h}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
+/**
+ * The engineering detail: always in the page, each point rising into view in
+ * turn as the visitor scrolls to it (`.rise`), so nothing waits on a click.
+ */
 function Detail({ project }: { project: Project }) {
   return (
-    <details className="group rounded-xl border border-line bg-void/40 transition-colors open:border-line-strong">
-      {/* Says what it does, in words: a rotating + read as a "close" ×. */}
-      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 rounded-xl px-5 py-4 transition-colors hover:bg-white/[0.03] [&::-webkit-details-marker]:hidden">
-        <span className="font-mono text-xs tracking-[0.14em] whitespace-nowrap text-bone uppercase">
-          Engineering detail
-        </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs whitespace-nowrap text-accent-soft transition-colors group-hover:border-accent">
-          <span className="group-open:hidden">Show details</span>
-          <span className="hidden group-open:inline">Hide details</span>
-          <svg
-            aria-hidden
-            viewBox="0 0 12 12"
-            className="size-3 transition-transform group-open:rotate-180"
+    <section className="rounded-xl border border-line bg-void/40 px-5 py-5">
+      <h4 className="mb-4 font-mono text-xs tracking-[0.14em] text-bone uppercase">
+        Engineering detail
+      </h4>
+      <ul className="max-w-[72ch] space-y-3">
+        {project.depth.map((h, i) => (
+          <li
+            key={h.slice(0, 24)}
+            style={{ '--d': i * 0.5 } as React.CSSProperties}
+            className="rise flex gap-3 text-[0.9rem] leading-relaxed text-mist"
           >
-            <path
-              d="M2.5 4.5 6 8l3.5-3.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+            <span
+              aria-hidden
+              className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-line-strong"
             />
-          </svg>
-        </span>
-      </summary>
-      <div className="px-5 pt-1 pb-5">
-        <Bullets items={project.depth} />
-      </div>
-    </details>
+            {h}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

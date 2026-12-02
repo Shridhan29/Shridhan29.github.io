@@ -506,55 +506,81 @@ try {
     })
     check('the statement is pinned for its scroll', pin > 1.5, `${pin.toFixed(2)} viewports tall`)
 
-    // A screenshot strip: focusable, and its arrows page through it and stop at
-    // the ends. Below desktop width, where the strip is shown.
-    await page.setViewport({ width: 900, height: 900 })
-    await sleep(800)
-    const strip = async () =>
-      page.evaluate(() => {
-        const u = document.querySelector('#truuna ul[tabindex="0"]')
-        const back = document.querySelector('#truuna [aria-label="Scroll screens back"]')
-        const next = document.querySelector('#truuna [aria-label="Scroll screens forward"]')
-        return {
-          found: !!u && !!back && !!next,
-          left: u?.scrollLeft ?? 0,
-          back: back?.disabled,
-          next: next?.disabled,
-        }
-      })
-    await page.evaluate(() =>
-      document.querySelector('#truuna ul[tabindex="0"]')?.scrollIntoView({ block: 'center' }),
-    )
-    await sleep(600)
-    const start = await strip()
-    check('strip: focusable, with back and forward buttons', start.found)
-    check(
-      'strip: back is disabled at the start',
-      start.back === true && start.left <= 4,
-      `back ${start.back ? 'disabled' : 'enabled'} at ${Math.round(start.left)} px`,
-    )
-    // Page forward until the button disables. Each smooth scroll is allowed to
-    // settle first, so a slow machine needs more time, never more luck.
-    for (let i = 0; i < 20 && !(await strip()).next; i++) {
-      await page.evaluate(() =>
-        document.querySelector('#truuna [aria-label="Scroll screens forward"]')?.click(),
-      )
+    // A screenshot strip is driven by the page's scroll: its frame holds while
+    // the page scrolls, and the strip moves from its first screen to its last.
+    // No buttons. aashman.in's wide browser screens always overflow at 1440 px.
+    const stripAt = async (k) => {
+      await page.evaluate((k) => {
+        const track = document.querySelector('#aashman .strip-track')
+        const frame = track.firstElementChild
+        const t = track.getBoundingClientRect()
+        const top = parseFloat(frame.style.top || '0')
+        window.scrollTo(0, t.top + scrollY - top + (t.height - frame.offsetHeight) * k)
+      }, k)
+      // Let the smoothed scroll arrive, then read once it stops moving.
       let prev = -1
+      let now = 0
       for (let t = 0; t < 30; t++) {
-        await sleep(150)
-        const { left } = await strip()
-        if (Math.abs(left - prev) < 1) break
-        prev = left
+        await sleep(200)
+        now = await page.evaluate(() => {
+          const u = document.querySelector('#aashman ul[tabindex="0"]')
+          return { left: u.scrollLeft, max: u.scrollWidth - u.clientWidth }
+        })
+        if (Math.abs(now.left - prev) < 1) break
+        prev = now.left
       }
+      return now
     }
-    const end = await strip()
+    const controls = await page.evaluate(() => ({
+      focusable: document.querySelector('#aashman ul[tabindex="0"]') !== null,
+      buttons: document.querySelectorAll('#aashman [aria-label^="Scroll screens"]').length,
+      held: document.querySelector('#aashman .strip-track > *')?.style.position === 'sticky',
+    }))
     check(
-      'strip: forward pages it, and is disabled at the end',
-      end.left > start.left && end.next === true && end.back === false,
-      `scrolled ${Math.round(end.left)} px; forward ${end.next ? 'disabled' : 'enabled'}, back ${end.back ? 'disabled' : 'enabled'}`,
+      'strip: focusable, held while scrolling, and has no buttons to press',
+      controls.focusable && controls.held && controls.buttons === 0,
+      JSON.stringify(controls),
     )
-    await page.setViewport({ width: 1440, height: 900 })
-    await sleep(800)
+    const s0 = await stripAt(0)
+    const s1 = await stripAt(0.5)
+    const s2 = await stripAt(1)
+    check(
+      'strip: scrolling the page moves it from first screen to last',
+      // Smoothed scrolling lands within a few px of where it was sent.
+      s0.left <= s2.max * 0.05 && s1.left > s0.left && s2.left >= s2.max - 8,
+      `${Math.round(s0.left)} → ${Math.round(s1.left)} → ${Math.round(s2.left)} of ${Math.round(s2.max)} px`,
+    )
+
+    // Each screen in turn is put forward as the strip plays, even in a strip
+    // whose screens all fit and so never slides.
+    const activeAt = async (k) => {
+      await page.evaluate((k) => {
+        const track = document.querySelector('#truuna .strip-track')
+        const frame = track.firstElementChild
+        const t = track.getBoundingClientRect()
+        const top = parseFloat(frame.style.top || '0')
+        window.scrollTo(0, t.top + scrollY - top + (t.height - frame.offsetHeight) * k)
+      }, k)
+      let value = -1
+      for (let t = 0; t < 20; t++) {
+        await sleep(200)
+        value = await page.evaluate(() =>
+          [...document.querySelectorAll('#truuna .gallery-scroller > li')].findIndex((l) =>
+            l.hasAttribute('data-active'),
+          ),
+        )
+        if (value >= 0) break
+      }
+      return value
+    }
+    const a0 = await activeAt(0.08)
+    const a1 = await activeAt(0.5)
+    const a2 = await activeAt(0.92)
+    check(
+      'strip: scrolling puts each screen forward in turn',
+      a0 === 0 && a1 > a0 && a2 > a1,
+      `screen ${a0} → ${a1} → ${a2}`,
+    )
 
     // The cursor ring: absent until the mouse moves, then trailing it, wider
     // over a link, and never in the way of a click.

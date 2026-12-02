@@ -66,6 +66,9 @@ function Card({ frame }: { frame: HTMLElement }) {
   const target = useMemo(() => new Vector3(), [])
   const forward = useMemo(() => new Vector3(), [])
   const lift = useRef(0)
+  /** 1 when this card's strip is playing another screen: it recedes and dims. */
+  const back = useRef(0)
+  const item = useMemo(() => frame.closest<HTMLElement>('li'), [frame])
 
   const img = useMemo(
     () => frame.querySelector<HTMLImageElement>('img:not([role="presentation"])'),
@@ -120,6 +123,7 @@ function Card({ frame }: { frame: HTMLElement }) {
           uBorder: { value: new Color('#2a3146') },
           uGlow: { value: new Color('#4d7cfe') },
           uLift: { value: 0 },
+          uDim: { value: 0 },
         },
         vertexShader: /* glsl */ `
           varying vec2 vUv;
@@ -139,6 +143,7 @@ function Card({ frame }: { frame: HTMLElement }) {
           uniform vec3 uBorder;
           uniform vec3 uGlow;
           uniform float uLift;
+          uniform float uDim;
           varying vec2 vUv;
 
           float box(vec2 p, vec2 half_, float r) {
@@ -169,7 +174,7 @@ function Card({ frame }: { frame: HTMLElement }) {
               vec2 iuv = (p - lo) / (hi - lo);
               colour = texture2D(uMap, iuv).rgb;
             }
-            gl_FragColor = vec4(colour, 1.0);
+            gl_FragColor = vec4(colour * (1.0 - 0.55 * uDim), 1.0);
           }
         `,
       }),
@@ -197,15 +202,22 @@ function Card({ frame }: { frame: HTMLElement }) {
     }
     m.visible = true
 
-    // Turn toward the middle of the screen; lift under the pointer or focus.
-    const hot = frame.matches(':hover') || frame.contains(document.activeElement)
-    lift.current = MathUtils.lerp(lift.current, hot ? 1 : 0, 0.15)
+    // The screen the strip's scroll has put forward lifts toward the viewer, as
+    // does one under the pointer or focus; while a strip plays, the rest recede.
+    const active = !!item?.hasAttribute('data-active')
+    const playing = !!scroller?.hasAttribute('data-playing')
+    const hot = active || frame.matches(':hover') || frame.contains(document.activeElement)
+    lift.current = MathUtils.lerp(lift.current, hot ? 1 : 0, 0.12)
+    back.current = MathUtils.lerp(back.current, playing && !hot ? 1 : 0, 0.12)
     const screenX = ((box.left + box.width / 2) / size.width) * 2 - 1
-    camera.getWorldDirection(forward)
-    m.position.copy(target).addScaledVector(forward, -0.35 * lift.current)
+    // Along the line of sight through the frame, so a card grows or shrinks in
+    // place rather than sliding sideways.
+    forward.copy(target).sub(camera.position).normalize()
+    m.position.copy(target).addScaledVector(forward, -0.3 * lift.current + 0.6 * back.current)
     m.quaternion.copy(camera.quaternion)
     m.rotateY(-MathUtils.clamp(screenX, -1.2, 1.2) * TURN * (1 - lift.current * 0.7))
-    m.rotateX(fit.screenY * -0.1 * (1 - lift.current))
+    // Entering from below the card is tipped back; leaving at the top, forward.
+    m.rotateX(MathUtils.clamp(fit.screenY, -1, 1) * -0.35 * (1 - lift.current))
     m.scale.set(fit.width, fit.height, 1)
 
     // Uniforms in the frame's own CSS pixels, so radii match the page.
@@ -214,6 +226,7 @@ function Card({ frame }: { frame: HTMLElement }) {
     u.uRadius.value = phone ? 22 : 12
     u.uImageRadius.value = phone ? 17 : 0
     u.uLift.value = lift.current
+    u.uDim.value = back.current
     const content = containedRect(img)
     const image = u.uImage.value as Vector4
     image.set(
@@ -225,11 +238,13 @@ function Card({ frame }: { frame: HTMLElement }) {
     const dpr = gl.getPixelRatio()
     const c = u.uClip.value as Vector4
     if (clip) {
+      // A little margin, so a lifted card is not cut where it grows past its slot.
+      const M = 28
       c.set(
-        clip.left * dpr,
-        (size.height - clip.bottom) * dpr,
-        clip.right * dpr,
-        (size.height - clip.top) * dpr,
+        (clip.left - M) * dpr,
+        (size.height - clip.bottom - M) * dpr,
+        (clip.right + M) * dpr,
+        (size.height - clip.top + M) * dpr,
       )
     }
 
