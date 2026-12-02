@@ -554,10 +554,6 @@ try {
             const row = [...document.querySelectorAll(`#${article} ul`)].find((u) =>
               u.querySelector('img'),
             )
-            // In a pinned 3D chapter the strip gives way to an "All N screens" button.
-            const button = [...document.querySelectorAll(`#${article} button`)].find((b) =>
-              /^All \d+ screens/.test(b.textContent.trim()),
-            )
             const target = el?.getBoundingClientRect().width
               ? el
               : (row ?? document.getElementById(article))
@@ -578,10 +574,6 @@ try {
             const row = [...document.querySelectorAll(`#${article} ul`)].find((u) =>
               u.querySelector('img'),
             )
-            // In a pinned 3D chapter the strip gives way to an "All N screens" button.
-            const button = [...document.querySelectorAll(`#${article} button`)].find((b) =>
-              /^All \d+ screens/.test(b.textContent.trim()),
-            )
             const captions = document.querySelector(`#${article} [data-shot-captions]`)
             const s = el?.getBoundingClientRect()
             const l = row?.getBoundingClientRect() ?? { width: 0, height: 0 }
@@ -591,7 +583,6 @@ try {
                   ? { left: s.left, top: s.top, right: s.right, bottom: s.bottom }
                   : null,
               rowVisible: l.width > 100 && l.height > 100,
-              screensButton: !!button && button.getBoundingClientRect().width > 0,
               images: row ? row.querySelectorAll('img[alt]').length : 0,
               // Rendered for assistive tech: laid out, even if clipped to 1 px.
               captions:
@@ -610,9 +601,9 @@ try {
         check('1440 px: no page errors', !errors.length, errors.slice(0, 2).join(' | '))
         if (shots) {
           check(
-            `1440 px: ${name} gets a stage, its screenshots in the page and an "All screens" button`,
-            !!view.stage && !view.rowVisible && view.screensButton && view.images === shots,
-            `${view.images} of ${shots} screenshots, strip ${view.rowVisible ? 'shown' : 'hidden'}, button ${view.screensButton ? 'shown' : 'missing'}`,
+            `1440 px: ${name} gets a stage and its full screenshot gallery`,
+            !!view.stage && view.rowVisible && view.images === shots,
+            `${view.images} of ${shots} screenshots`,
           )
           check(
             '1440 px: no hidden duplicate screenshot descriptions',

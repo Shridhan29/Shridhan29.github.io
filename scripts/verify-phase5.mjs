@@ -506,27 +506,6 @@ try {
     })
     check('the statement is pinned for its scroll', pin > 1.5, `${pin.toFixed(2)} viewports tall`)
 
-    // On desktop a 3D chapter replaces the strip with an "All N screens" button,
-    // which opens the same lightbox at the first screen.
-    const opened = await page.evaluate(async () => {
-      const button = [...document.querySelectorAll('#truuna button')].find((b) =>
-        /^All \d+ screens/.test(b.textContent.trim()),
-      )
-      if (!button) return { button: false, open: false }
-      button.click()
-      await new Promise((r) => setTimeout(r, 400))
-      const dialog = document.querySelector('#truuna dialog[open]')
-      dialog?.querySelector('button[aria-label*="Close" i], button')?.click()
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-      dialog?.close?.()
-      return { button: true, open: !!dialog }
-    })
-    check(
-      '1440 px: "All screens" opens the lightbox',
-      opened.button && opened.open,
-      opened.button ? (opened.open ? 'opened' : 'no dialog') : 'no button',
-    )
-
     // A screenshot strip: focusable, and its arrows page through it and stop at
     // the ends. Below desktop width, where the strip is shown.
     await page.setViewport({ width: 900, height: 900 })

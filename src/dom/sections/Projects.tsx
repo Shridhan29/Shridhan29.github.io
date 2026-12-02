@@ -2,7 +2,7 @@ import { projects, type Project } from '@/data/projects'
 import { Section } from '@/dom/ui/Section'
 import { useRef } from 'react'
 import { useChapterStep } from '@/dom/motion/useChapterStep'
-import { Gallery, ScreensButton } from '@/dom/ui/Gallery'
+import { Gallery } from '@/dom/ui/Gallery'
 import { Reel } from './Reel'
 import { CAN_RENDER_3D } from '@/tier'
 
@@ -19,8 +19,7 @@ const STAGES: Partial<Record<string, StageName>> = {
 /**
  * The 3D stage: an empty, decorative box the project's layer draws into on
  * desktop, filling the pinned chapter beside the text. The screenshots are
- * always reachable without it: the strip below on phones and in the plain
- * view, the lightbox from "All screens" on desktop.
+ * always in the strip below the chapter, at every width.
  */
 function Stage({ stage }: { stage: StageName }) {
   return (
@@ -130,7 +129,8 @@ function Detail({ project }: { project: Project }) {
  * A project as a chapter. On desktop with the 3D scene, the chapter pins for a
  * few screens of scroll: the text on the left, the project's 3D object filling
  * the right, turning and playing its real screens as the highlights step past.
- * Elsewhere it is an ordinary card with the screenshot strip.
+ * Below the chapter, at every width: the engineering detail and every
+ * screenshot in the strip. Elsewhere it is an ordinary card.
  */
 function ProjectCard({ project, index }: { project: Project; index: number }) {
   const stage = CAN_RENDER_3D ? STAGES[project.id] : undefined
@@ -183,7 +183,7 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
               ))}
             </ul>
 
-            {(project.links.length > 0 || stage) && (
+            {project.links.length > 0 && (
               <ul className="mt-7 flex flex-wrap gap-3">
                 {project.links.map((l) => (
                   <li key={l.href}>
@@ -197,11 +197,6 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
                     </a>
                   </li>
                 ))}
-                {stage && (
-                  <li className="chapter-only">
-                    <ScreensButton project={project} />
-                  </li>
-                )}
               </ul>
             )}
           </div>
@@ -211,7 +206,7 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
 
       <div className="chapter-after mt-10">
         <Detail project={project} />
-        <div className={`mt-10 border-t border-line pt-8 ${stage ? 'chapter-gallery' : ''}`}>
+        <div className={`mt-10 border-t border-line pt-8`}>
           <Gallery project={project} />
         </div>
       </div>
