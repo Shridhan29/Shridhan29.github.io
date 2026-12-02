@@ -665,3 +665,104 @@ a:focus-visible > .link-arrow {
 .cursor-ring[data-on][data-down] {
   scale: 0.8;
 }
+
+/* ---------------------------------------------------------------- chapters --
+   A project with a 3D stage pins on desktop: the frame holds the viewport for
+   a few screens of scroll while its 3D object turns and plays its screens and
+   the highlights step past one at a time. Not on phones, and not once the
+   scene has failed, where it stays an ordinary card with the screenshot strip. */
+.chapter-only {
+  display: none;
+}
+@media (min-width: 64rem) {
+  html:not([data-scene-off]) .chapter-card {
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+    padding: 0;
+  }
+  html:not([data-scene-off]) .chapter {
+    /* One viewport to read, then about half a viewport per highlight. */
+    height: calc(100svh + var(--steps, 4) * 45svh);
+  }
+  html:not([data-scene-off]) .chapter-frame {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: 3.5rem;
+    align-items: center;
+    padding-block: 5.5rem 2rem;
+  }
+  html:not([data-scene-off]) .chapter-stage {
+    height: 100%;
+    min-height: 420px;
+  }
+  html:not([data-scene-off]) .chapter-only {
+    display: list-item;
+  }
+  html:not([data-scene-off]) .chapter-gallery {
+    display: none;
+  }
+  html:not([data-scene-off]) .chapter-after {
+    max-width: 52rem;
+  }
+}
+
+/* Highlights as a ticker inside a pinned chapter: every item in one grid cell,
+   so the box is as tall as the longest, and only the current one is shown. */
+.highlights[data-ticker] .highlights-list {
+  display: grid;
+}
+.highlights[data-ticker] .highlights-list > li {
+  grid-area: 1 / 1;
+  margin: 0;
+  opacity: 0;
+  translate: 0 0.6rem;
+  font-size: 1.05rem;
+  transition:
+    opacity 0.45s ease,
+    translate 0.45s ease;
+}
+.highlights[data-ticker] .highlights-list > li[data-active] {
+  opacity: 1;
+  translate: 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .highlights[data-ticker] .highlights-list > li {
+    transition: none;
+    translate: none;
+  }
+}
+
+/* The toolkit chapter: a shorter step per group, and the groups as a ticker —
+   every card in one grid cell, only the current one shown. */
+@media (min-width: 64rem) {
+  html:not([data-scene-off]) .chapter-short {
+    height: calc(100svh + var(--steps, 4) * 32svh);
+  }
+}
+.skills[data-ticker] .skills-cards {
+  grid-template-columns: minmax(0, 1fr);
+}
+.skills[data-ticker] .skills-cards > * {
+  grid-area: 1 / 1;
+  grid-column: 1 / -1;
+  animation: none;
+  opacity: 0;
+  translate: 0 0.75rem;
+  transition:
+    opacity 0.45s ease,
+    translate 0.45s ease;
+}
+.skills[data-ticker] .skills-cards > [data-active] {
+  opacity: 1;
+  translate: 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skills[data-ticker] .skills-cards > * {
+    transition: none;
+    translate: none;
+  }
+}

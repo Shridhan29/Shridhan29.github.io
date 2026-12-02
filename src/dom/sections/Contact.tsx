@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { profile } from '@/data/profile'
 import { Section } from '@/dom/ui/Section'
+import { CAN_RENDER_3D } from '@/tier'
 
 type Status = 'idle' | 'sending' | 'sent' | 'error'
 
@@ -117,6 +118,15 @@ export function Contact() {
               <span className="text-bone">{profile.location}</span>
             </li>
           </ul>
+          {/* The form is taller than these details: on desktop the space under them
+              holds the beacon, sending the page's last signal. Decorative. */}
+          {CAN_RENDER_3D && (
+            <div
+              data-stage="beacon"
+              aria-hidden
+              className="mt-6 hidden h-[min(46vh,420px)] min-h-[300px] lg:block scene-off:hidden"
+            />
+          )}
         </div>
 
         <form onSubmit={onSubmit} className="card space-y-7 self-start p-5 sm:p-8 xl:p-10">

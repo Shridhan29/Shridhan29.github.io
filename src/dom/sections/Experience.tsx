@@ -12,7 +12,12 @@ export function Experience() {
       accent="shipping."
     >
       {experience.map((job, i) => (
-        <article key={job.company} className="card relative p-5 sm:p-8 md:p-10 xl:p-12">
+        <article
+          key={job.company}
+          // The pipeline runs once over the time this entry is read (see stage.ts).
+          data-chapter={i === 0 ? '' : undefined}
+          className="card relative p-5 sm:p-8 md:p-10 xl:p-12"
+        >
           {/* A timeline rule that draws down the entry as it scrolls past. */}
           <span
             aria-hidden
@@ -33,7 +38,7 @@ export function Experience() {
                 <div
                   data-stage="cloud"
                   aria-hidden
-                  className="mt-8 hidden min-h-[360px] flex-1 lg:block scene-off:hidden"
+                  className="mt-8 hidden h-[min(64vh,560px)] min-h-[360px] lg:sticky lg:top-28 lg:block scene-off:hidden"
                 />
               )}
             </div>

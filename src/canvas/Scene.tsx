@@ -7,6 +7,8 @@ import { CameraRig } from './CameraRig'
 import { Effects } from './Effects'
 import { Lighting } from './Lighting'
 import { Staged } from './Staged'
+import { Toolkit } from './layers/Toolkit'
+import { Beacon } from './layers/Beacon'
 import { Stats } from './Stats'
 import { Warmup } from './Warmup'
 import { Cloud } from './layers/Cloud'
@@ -87,8 +89,14 @@ export default function Scene() {
             <Staged stage="core" index={4}>
               <Core layer={LAYERS[4]} index={4} />
             </Staged>
+            <Staged stage="toolkit" index={4}>
+              <Toolkit layer={LAYERS[4]} index={4} />
+            </Staged>
             <Staged stage="cloud" index={5}>
               <Cloud layer={LAYERS[5]} index={5} />
+            </Staged>
+            <Staged stage="beacon" index={5}>
+              <Beacon layer={LAYERS[5]} index={5} />
             </Staged>
           </Suspense>
         </Canvas>

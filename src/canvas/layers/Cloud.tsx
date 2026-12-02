@@ -9,7 +9,6 @@ import {
   type Group,
   type InstancedMesh,
   LineBasicMaterial,
-  MathUtils,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   Object3D,
@@ -157,7 +156,7 @@ export function Cloud({ layer, index }: { layer: Layer; index: number }) {
 
     // A stage lights once the column has carried it past the middle of the
     // screen: scrolling runs the pipeline from commit to deploy.
-    const run = (MathUtils.clamp(fit.screenY, -1, 1) + 1) / 2
+    const run = (fit.travel + 1) / 2
     const lit = Math.round(run * STAGE_Y.length)
     if (lit !== litNow.current || gain !== gainNow.current) {
       gainNow.current = gain
@@ -173,7 +172,7 @@ export function Cloud({ layer, index }: { layer: Layer; index: number }) {
     }
     g.scale.setScalar(Math.min((fit.height * 0.86) / SPAN_H, (fit.width * 0.78) / SPAN_W))
     // Slow crane: looking down on it, turning gently.
-    g.rotateX(0.3 + MathUtils.clamp(fit.screenY, -1, 1) * -0.06)
+    g.rotateX(0.3 + fit.travel * -0.06)
     g.rotateY(-0.5 + state.clock.elapsedTime * 0.08)
   })
 

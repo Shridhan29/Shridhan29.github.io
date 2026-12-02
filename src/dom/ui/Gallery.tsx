@@ -24,6 +24,31 @@ const caption = 'text-[0.8rem] leading-snug text-mist'
  * with the arrow keys when focused, and has round previous/next buttons. Any
  * screenshot opens full size in the lightbox.
  */
+/**
+ * Where the 3D scene already plays a project's screens, the strip is replaced
+ * by one button that opens the same lightbox at the first screen.
+ */
+export function ScreensButton({
+  project,
+  className = '',
+}: {
+  project: Project
+  className?: string
+}) {
+  const [open, setOpen] = useState<number | null>(null)
+  return (
+    <>
+      <button type="button" className={`btn btn-ghost ${className}`} onClick={() => setOpen(0)}>
+        All {project.shots.length} screens
+        <span aria-hidden className="link-arrow">
+          ⤢
+        </span>
+      </button>
+      <Lightbox project={project} index={open} onChange={setOpen} />
+    </>
+  )
+}
+
 export function Gallery({ project }: { project: Project }) {
   const [open, setOpen] = useState<number | null>(null)
   const phone = project.shots[0]?.kind === 'phone'

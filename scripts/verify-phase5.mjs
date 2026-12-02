@@ -506,7 +506,31 @@ try {
     })
     check('the statement is pinned for its scroll', pin > 1.5, `${pin.toFixed(2)} viewports tall`)
 
-    // A screenshot strip: focusable, and its arrows page through it and stop at the ends.
+    // On desktop a 3D chapter replaces the strip with an "All N screens" button,
+    // which opens the same lightbox at the first screen.
+    const opened = await page.evaluate(async () => {
+      const button = [...document.querySelectorAll('#truuna button')].find((b) =>
+        /^All \d+ screens/.test(b.textContent.trim()),
+      )
+      if (!button) return { button: false, open: false }
+      button.click()
+      await new Promise((r) => setTimeout(r, 400))
+      const dialog = document.querySelector('#truuna dialog[open]')
+      dialog?.querySelector('button[aria-label*="Close" i], button')?.click()
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      dialog?.close?.()
+      return { button: true, open: !!dialog }
+    })
+    check(
+      '1440 px: "All screens" opens the lightbox',
+      opened.button && opened.open,
+      opened.button ? (opened.open ? 'opened' : 'no dialog') : 'no button',
+    )
+
+    // A screenshot strip: focusable, and its arrows page through it and stop at
+    // the ends. Below desktop width, where the strip is shown.
+    await page.setViewport({ width: 900, height: 900 })
+    await sleep(800)
     const strip = async () =>
       page.evaluate(() => {
         const u = document.querySelector('#truuna ul[tabindex="0"]')
@@ -550,6 +574,8 @@ try {
       end.left > start.left && end.next === true && end.back === false,
       `scrolled ${Math.round(end.left)} px; forward ${end.next ? 'disabled' : 'enabled'}, back ${end.back ? 'disabled' : 'enabled'}`,
     )
+    await page.setViewport({ width: 1440, height: 900 })
+    await sleep(800)
 
     // The cursor ring: absent until the mouse moves, then trailing it, wider
     // over a link, and never in the way of a click.
@@ -573,8 +599,12 @@ try {
     await page.evaluate(() => window.scrollTo(0, 0))
     await page.mouse.move(700, 450)
     await page.mouse.move(720, 470, { steps: 4 })
-    await sleep(400)
-    const moved = await ring()
+    // Its opacity fades in; poll until it has, rather than read once mid-fade.
+    let moved = await ring()
+    for (let t = 0; t < 20 && moved.opacity <= 0.3; t++) {
+      await sleep(150)
+      moved = await ring()
+    }
     check('cursor ring: shown once the mouse moves', moved.opacity > 0.3, JSON.stringify(moved))
     const link = await page.$('header a[href="#work"], nav a[href="#work"]')
     if (link) {

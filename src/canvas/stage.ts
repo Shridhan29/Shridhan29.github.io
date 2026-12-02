@@ -22,6 +22,30 @@ export type StageFit = {
   width: number
   /** Stage centre's vertical position on screen, -1 at the bottom and 1 at the top. */
   screenY: number
+  /**
+   * How far the visitor has read through the stage, -1 arriving to 1 leaving.
+   * Inside a pinned chapter (`[data-chapter]` taller than the viewport) the
+   * stage holds still, so this follows the scroll through the chapter instead;
+   * elsewhere it equals `screenY`.
+   */
+  travel: number
+}
+
+const chapters = new WeakMap<Element, Element | null>()
+
+/** Progress through the stage's pinned chapter, -1 to 1, or null when it is not pinned. */
+function chapterTravel(stage: Element, viewportHeight: number): number | null {
+  let chapter = chapters.get(stage)
+  if (chapter === undefined) {
+    chapter = stage.closest('[data-chapter]')
+    chapters.set(stage, chapter)
+  }
+  if (!chapter) return null
+  const rect = chapter.getBoundingClientRect()
+  const run = rect.height - viewportHeight
+  // Not pinned at this breakpoint: the chapter is no taller than the screen.
+  if (run < viewportHeight * 0.2) return null
+  return MathUtils.clamp(-rect.top / run, 0, 1) * 2 - 1
 }
 
 export function fitToStage(
@@ -33,7 +57,7 @@ export function fitToStage(
 ): StageFit {
   const rect = stage.getBoundingClientRect()
   if (rect.width === 0 || rect.bottom < 0 || rect.top > viewport.height) {
-    return { visible: false, height: 0, width: 0, screenY: 0 }
+    return { visible: false, height: 0, width: 0, screenY: 0, travel: 0 }
   }
 
   // The rig moved the camera this frame; its matrices are refreshed at render,
@@ -57,5 +81,6 @@ export function fitToStage(
     height: rect.height * worldPerPx,
     width: rect.width * worldPerPx,
     screenY,
+    travel: chapterTravel(stage, viewport.height) ?? MathUtils.clamp(screenY, -1, 1),
   }
 }

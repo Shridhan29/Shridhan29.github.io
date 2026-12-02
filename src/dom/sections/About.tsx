@@ -11,7 +11,12 @@ export function About() {
       title="Software that has to survive contact with the real world."
       accent="the real world."
     >
-      <div className="grid gap-10 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:gap-16 xl:gap-24">
+      {/* data-chapter: the diagram plays its request path over the time the
+          visitor spends reading this block, while its stage holds still. */}
+      <div
+        data-chapter
+        className="grid gap-10 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:gap-16 xl:gap-24"
+      >
         <div className="measure space-y-5 text-[0.95rem] leading-relaxed text-mist xl:text-base">
           {/* The opening paragraph lights up word by word as it is read. */}
           <p className="scrub-view text-base text-bone/90 xl:text-lg">
@@ -27,7 +32,7 @@ export function About() {
           <div
             data-stage="core"
             aria-hidden
-            className="hidden min-h-[380px] lg:block scene-off:hidden"
+            className="hidden h-[min(72vh,640px)] min-h-[380px] lg:sticky lg:top-24 lg:block scene-off:hidden"
           />
         )}
         <dl className="grid grid-cols-2 gap-x-6 gap-y-8 self-start lg:hidden">
