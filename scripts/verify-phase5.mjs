@@ -561,15 +561,20 @@ try {
         const top = parseFloat(frame.style.top || '0')
         window.scrollTo(0, t.top + scrollY - top + (t.height - frame.offsetHeight) * k)
       }, k)
+      // Read once the smoothed scroll has come to rest, not on its way there.
       let value = -1
-      for (let t = 0; t < 20; t++) {
+      let prev = -1
+      for (let t = 0; t < 30; t++) {
         await sleep(200)
-        value = await page.evaluate(() =>
-          [...document.querySelectorAll('#truuna .gallery-scroller > li')].findIndex((l) =>
+        const now = await page.evaluate(() => ({
+          y: window.scrollY,
+          active: [...document.querySelectorAll('#truuna .gallery-scroller > li')].findIndex((l) =>
             l.hasAttribute('data-active'),
           ),
-        )
-        if (value >= 0) break
+        }))
+        value = now.active
+        if (Math.abs(now.y - prev) < 1 && value >= 0) break
+        prev = now.y
       }
       return value
     }
@@ -581,6 +586,27 @@ try {
       a0 === 0 && a1 > a0 && a2 > a1,
       `screen ${a0} → ${a1} → ${a2}`,
     )
+
+    // Below desktop width nothing is pinned, so nothing steps one item at a
+    // time: every highlight and every skill group is shown as a plain list.
+    await page.setViewport({ width: 900, height: 900 })
+    for (const y of [0.3, 0.5, 0.75]) {
+      await page.evaluate((y) => window.scrollTo(0, document.documentElement.scrollHeight * y), y)
+      await sleep(400)
+    }
+    const narrow = await page.evaluate(() => ({
+      tickers: document.querySelectorAll('[data-ticker]').length,
+      highlights: [...document.querySelectorAll('#truuna .highlights-list > li')].filter(
+        (li) => getComputedStyle(li).opacity === '1',
+      ).length,
+    }))
+    check(
+      '900 px: no section steps through its items; every highlight shows',
+      narrow.tickers === 0 && narrow.highlights >= 5,
+      JSON.stringify(narrow),
+    )
+    await page.setViewport({ width: 1440, height: 900 })
+    await sleep(800)
 
     // The cursor ring: absent until the mouse moves, then trailing it, wider
     // over a link, and never in the way of a click.

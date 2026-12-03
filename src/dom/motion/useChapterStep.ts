@@ -10,12 +10,17 @@ export function useChapterStep(ref: RefObject<HTMLElement | null>, steps: number
   useEffect(() => {
     const chapter = ref.current?.closest<HTMLElement>('[data-chapter]')
     if (!chapter) return
+    const holder = chapter.querySelector<HTMLElement>('.chapter-frame')
     let frame = 0
     const update = () => {
       frame = 0
+      // Pinned only where its frame is actually held (desktop, scene running).
+      // Height alone is not enough: below desktop a chapter is an ordinary tall
+      // block, and stepping it there hid content, which shortened the block.
+      const held = !!holder && getComputedStyle(holder).position === 'sticky'
       const rect = chapter.getBoundingClientRect()
       const run = rect.height - window.innerHeight
-      if (run < window.innerHeight * 0.2) return setStep(-1)
+      if (!held || run < window.innerHeight * 0.2) return setStep(-1)
       const progress = Math.min(1, Math.max(0, -rect.top / run))
       setStep(Math.min(steps - 1, Math.floor(progress * steps)))
     }

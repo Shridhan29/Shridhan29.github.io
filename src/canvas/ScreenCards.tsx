@@ -213,7 +213,10 @@ function Card({ frame }: { frame: HTMLElement }) {
     // Along the line of sight through the frame, so a card grows or shrinks in
     // place rather than sliding sideways.
     forward.copy(target).sub(camera.position).normalize()
-    m.position.copy(target).addScaledVector(forward, -0.3 * lift.current + 0.6 * back.current)
+    // A tall card lifts less, so it never grows over the caption under it: the
+    // growth stays near 10 px a side whatever the card's size.
+    const reach = 0.3 * Math.min(1, 240 / box.height)
+    m.position.copy(target).addScaledVector(forward, -reach * lift.current + 0.6 * back.current)
     m.quaternion.copy(camera.quaternion)
     m.rotateY(-MathUtils.clamp(screenX, -1.2, 1.2) * TURN * (1 - lift.current * 0.7))
     // Entering from below the card is tipped back; leaving at the top, forward.

@@ -2,6 +2,8 @@
 
 This plan builds the redesign in `SCROLL_REDESIGN_PROMPT.md`, on the `scroll_web` branch. It is written against the code as it stands at `df946e8`.
 
+> **Later changes (2026-12-02).** Parts of this plan were superseded once it was built, at Shridhan's request; `IMPLEMENTATION_TRACKER.md` has the detail. The projects, the toolkit and the screenshots are now 3D: each project is a pinned chapter around its 3D object, and every screenshot is a 3D card. The screenshot strips have no buttons and no dragging: they play on scroll, each screen put forward in turn. The engineering detail is no longer a toggle. Points below that describe the strip's buttons and drag are kept as the record of the plan, not of the site.
+
 ## Key decision: scroll timelines in CSS, not GSAP ScrollTrigger
 
 The brief suggests ScrollTrigger. I am using CSS instead, for three reasons found in the code:
