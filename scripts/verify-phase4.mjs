@@ -281,8 +281,17 @@ try {
     const settled = []
     for (const [i, stop] of stops.entries()) {
       await scrollTo(page, stop)
-      await sleep(6000)
-      const o = await overlay(page)
+      // Poll for the mood to settle on this layer (within 0.02, up to 12 s; the
+      // check allows 0.05) instead of one read after a fixed pause: faster when
+      // it settles early, and patient when a busy machine renders slowly.
+      await sleep(1000)
+      let o = await overlay(page)
+      for (let t = 0; t < 22 && !(Math.abs((o.palette ?? -1) - i) <= 0.02); t++) {
+        await sleep(500)
+        o = await overlay(page)
+      }
+      // A moment more, so the frame measured below shows the settled mood.
+      await sleep(500)
       settled.push(o.palette)
       if (Math.abs((o.palette ?? -1) - i) > 0.05) continue
       colours.push({ name: stop.name, lab: await sceneColour(page) })

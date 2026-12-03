@@ -127,7 +127,12 @@ try {
       return { fps: num('fps'), calls: num('calls'), tris: num('tris'), progress: num('progress') }
     })
 
-  const idle = await readOverlay()
+  // Frames may start late on a busy machine: poll up to 10 s for a drawn frame.
+  let idle = await readOverlay()
+  for (let t = 0; t < 40 && !((idle.fps ?? 0) > 0 && (idle.calls ?? 0) > 0); t++) {
+    await new Promise((r) => setTimeout(r, 250))
+    idle = await readOverlay()
+  }
   check('render loop is producing frames', (idle.fps ?? 0) > 0, `fps ${idle.fps}`)
   check('geometry is being drawn', (idle.calls ?? 0) > 0, `calls ${idle.calls}`)
   check('triangles are being submitted', (idle.tris ?? 0) > 0, `tris ${idle.tris}`)
@@ -180,8 +185,13 @@ try {
   await new Promise((r) => setTimeout(r, 800))
   const before = (await readOverlay()).progress
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight * 0.6))
-  await new Promise((r) => setTimeout(r, 1500))
-  const after = (await readOverlay()).progress
+  // The scene loads lazily, and a busy machine is slow to start it: poll for up
+  // to 10 s rather than reading once after a fixed pause.
+  let after = before
+  for (let t = 0; t < 40 && !((after ?? 0) > (before ?? 0) + 0.05); t++) {
+    await new Promise((r) => setTimeout(r, 250))
+    after = (await readOverlay()).progress
+  }
   check('scrolling advances progress', (after ?? 0) > (before ?? 0) + 0.05, `${before} → ${after}`)
 
   // Each layer arrives with its content: scrolled to an article, the camera is
@@ -206,10 +216,15 @@ try {
         // Where stops.ts places the arrival, a little past it to be inside the range.
         window.scrollTo(0, Math.max(0, top - innerHeight * 0.25 + 2))
       }, id)
-      await new Promise((r) => setTimeout(r, 900))
-      const shown = await synced.evaluate(
-        () => document.querySelector('[data-debug-layer]')?.textContent ?? '',
-      )
+      // Poll up to 5 s for the layer to arrive, rather than one read after 0.9 s.
+      const layerShown = () =>
+        synced.evaluate(() => document.querySelector('[data-debug-layer]')?.textContent ?? '')
+      await new Promise((r) => setTimeout(r, 400))
+      let shown = await layerShown()
+      for (let t = 0; t < 18 && shown !== label; t++) {
+        await new Promise((r) => setTimeout(r, 250))
+        shown = await layerShown()
+      }
       if (shown !== label) misses.push(`#${id} showed ${shown || 'nothing'}, expected ${label}`)
     }
     check(`${name}: each layer arrives with its content`, !misses.length, misses.join('; '))

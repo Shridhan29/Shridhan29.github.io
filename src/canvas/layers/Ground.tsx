@@ -1,13 +1,6 @@
 import { RoundedBox } from '@react-three/drei'
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import {
-  BoxGeometry,
-  type Group,
-  type InstancedMesh,
-  MathUtils,
-  MeshStandardMaterial,
-  Object3D,
-} from 'three'
+import { BoxGeometry, type Group, type InstancedMesh, MeshStandardMaterial, Object3D } from 'three'
 import type { Layer } from '../layers'
 import { Glow } from '../shared/Glow'
 import { ScreenPlane } from '../shared/ScreenPlane'
@@ -54,9 +47,9 @@ export function GroundPos({ layer, index }: { layer: Layer; index: number }) {
   useStagedFrame('ground-pos', index, group, DISTANCE, (fit, state) => {
     const g = group.current!
     // The terminal and board together span about 3.3 × 2 units.
-    g.scale.setScalar(Math.min((fit.width * 0.7) / 3.3, (fit.height * 0.8) / 2.1))
-    g.rotateY(0.28 + Math.sin(state.clock.elapsedTime * 0.3) * 0.03)
-    g.rotateX(0.12 + MathUtils.clamp(fit.screenY, -1, 1) * -0.05)
+    g.scale.setScalar(Math.min((fit.width * 0.86) / 3.3, (fit.height * 0.8) / 2.1))
+    g.rotateY(0.28 - fit.travel * 0.22 + Math.sin(state.clock.elapsedTime * 0.3) * 0.03)
+    g.rotateX(0.12 + fit.travel * -0.05)
   })
 
   return (
@@ -178,8 +171,8 @@ export function GroundKiosk({ layer, index }: { layer: Layer; index: number }) {
     const g = group.current!
     // The kiosk stands about 3 units tall and 1.8 wide.
     g.scale.setScalar(Math.min((fit.height * 0.84) / 3, (fit.width * 0.8) / 1.8))
-    g.rotateY(-0.32 + Math.sin(state.clock.elapsedTime * 0.3) * 0.03)
-    g.rotateX(0.1 + MathUtils.clamp(fit.screenY, -1, 1) * -0.05)
+    g.rotateY(-0.32 + fit.travel * 0.22 + Math.sin(state.clock.elapsedTime * 0.3) * 0.03)
+    g.rotateX(0.1 + fit.travel * -0.05)
   })
 
   return (

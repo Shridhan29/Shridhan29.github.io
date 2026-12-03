@@ -195,8 +195,17 @@ try {
       )
     }
 
-    await sleep(3000)
-    const late = await read()
+    // The role line decodes and the stats count up once in view (1.2 s); a busy
+    // machine gets up to 8 s for both to settle rather than one fixed pause.
+    let late = await read()
+    for (
+      let t = 0;
+      t < 32 && !(late.visibleRole === expectedRole && late.stats.every((s) => s.shown === s.sr));
+      t++
+    ) {
+      await sleep(250)
+      late = await read()
+    }
     check(
       `${label}: the role line settles on the real text`,
       late.visibleRole === expectedRole,
@@ -345,8 +354,12 @@ try {
       page.$eval(link, (el) => getComputedStyle(el).backgroundSize.split(',')[0].trim())
     const rest = await size()
     await page.hover(link)
-    await sleep(600)
-    const hover = await size()
+    // The rule draws in over 0.35 s; a busy machine gets up to 3 s to finish it.
+    let hover = await size()
+    for (let t = 0; t < 30 && !hover.startsWith('100%'); t++) {
+      await sleep(100)
+      hover = await size()
+    }
     check(
       'a text link draws its accent underline in on hover',
       rest.startsWith('0%') && hover.startsWith('100%'),
@@ -428,6 +441,210 @@ try {
         ).length,
     )
     check('reduced motion: no section reveals', animated === 0, `${animated} animated`)
+
+    // The scroll redesign's finished state: no pin adds height, and every
+    // word of a scrubbed sentence is fully drawn.
+    const still = await page.evaluate(() => ({
+      pins: [...document.querySelectorAll('.pin-track')].map((t) => {
+        const sticky = t.querySelector('.pin-sticky')
+        return Math.round(t.getBoundingClientRect().height - (sticky?.offsetHeight ?? 0))
+      }),
+      dim: [...document.querySelectorAll('.scrub-word')].filter(
+        (w) => getComputedStyle(w).opacity !== '1',
+      ).length,
+    }))
+    check(
+      'reduced motion: pinned sections add no scroll height',
+      still.pins.length > 0 && still.pins.every((extra) => extra <= 2),
+      `extra px per pin: ${still.pins.join(', ')}`,
+    )
+    check(
+      'reduced motion: every scrubbed word is fully drawn',
+      still.dim === 0,
+      `${still.dim} dimmed`,
+    )
+    await page.mouse.move(700, 450)
+    await page.mouse.move(720, 470, { steps: 4 })
+    await sleep(400)
+    const ringShown = await page.evaluate(() => {
+      const el = document.querySelector('.cursor-ring')
+      return !!el && Number(getComputedStyle(el).opacity) > 0
+    })
+    check('reduced motion: no cursor ring', !ringShown)
+    await page.close()
+  }
+
+  section('Scroll redesign')
+  {
+    const page = await browser.newPage()
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.setViewport({ width: 1440, height: 900 })
+    await page.goto(`${preview.base}/`, { waitUntil: 'networkidle0', timeout: 60_000 })
+
+    const scrub = await page.evaluate(() =>
+      [...document.querySelectorAll('.scrub-word')]
+        .map((w) => w.closest('[aria-hidden]'))
+        .filter((h, i, all) => h && all.indexOf(h) === i)
+        .map((hidden) => ({
+          drawn: hidden.textContent,
+          // WordScrub's visually hidden copy sits right before the drawn words.
+          read: hidden.previousElementSibling?.matches('.sr-only')
+            ? hidden.previousElementSibling.textContent
+            : null,
+        })),
+    )
+    check(
+      'scrubbed sentences are read once, whole, from a hidden copy',
+      scrub.length > 0 && scrub.every((s) => s.read === s.drawn),
+      `${scrub.length} sentences`,
+    )
+
+    const pin = await page.evaluate(() => {
+      const t = document.querySelector('#statement')
+      return t ? t.getBoundingClientRect().height / innerHeight : 0
+    })
+    check('the statement is pinned for its scroll', pin > 1.5, `${pin.toFixed(2)} viewports tall`)
+
+    // A screenshot strip is driven by the page's scroll: its frame holds while
+    // the page scrolls, and the strip moves from its first screen to its last.
+    // No buttons. aashman.in's wide browser screens always overflow at 1440 px.
+    const stripAt = async (k) => {
+      await page.evaluate((k) => {
+        const track = document.querySelector('#aashman .strip-track')
+        const frame = track.firstElementChild
+        const t = track.getBoundingClientRect()
+        const top = parseFloat(frame.style.top || '0')
+        window.scrollTo(0, t.top + scrollY - top + (t.height - frame.offsetHeight) * k)
+      }, k)
+      // Let the smoothed scroll arrive, then read once it stops moving.
+      let prev = -1
+      let now = 0
+      for (let t = 0; t < 30; t++) {
+        await sleep(200)
+        now = await page.evaluate(() => {
+          const u = document.querySelector('#aashman ul[tabindex="0"]')
+          return { left: u.scrollLeft, max: u.scrollWidth - u.clientWidth }
+        })
+        if (Math.abs(now.left - prev) < 1) break
+        prev = now.left
+      }
+      return now
+    }
+    const controls = await page.evaluate(() => ({
+      focusable: document.querySelector('#aashman ul[tabindex="0"]') !== null,
+      buttons: document.querySelectorAll('#aashman [aria-label^="Scroll screens"]').length,
+      held: document.querySelector('#aashman .strip-track > *')?.style.position === 'sticky',
+    }))
+    check(
+      'strip: focusable, held while scrolling, and has no buttons to press',
+      controls.focusable && controls.held && controls.buttons === 0,
+      JSON.stringify(controls),
+    )
+    const s0 = await stripAt(0)
+    const s1 = await stripAt(0.5)
+    const s2 = await stripAt(1)
+    check(
+      'strip: scrolling the page moves it from first screen to last',
+      // Smoothed scrolling lands within a few px of where it was sent.
+      s0.left <= s2.max * 0.05 && s1.left > s0.left && s2.left >= s2.max - 8,
+      `${Math.round(s0.left)} → ${Math.round(s1.left)} → ${Math.round(s2.left)} of ${Math.round(s2.max)} px`,
+    )
+
+    // Each screen in turn is put forward as the strip plays, even in a strip
+    // whose screens all fit and so never slides.
+    const activeAt = async (k) => {
+      await page.evaluate((k) => {
+        const track = document.querySelector('#truuna .strip-track')
+        const frame = track.firstElementChild
+        const t = track.getBoundingClientRect()
+        const top = parseFloat(frame.style.top || '0')
+        window.scrollTo(0, t.top + scrollY - top + (t.height - frame.offsetHeight) * k)
+      }, k)
+      // Read once the smoothed scroll has come to rest, not on its way there.
+      let value = -1
+      let prev = -1
+      for (let t = 0; t < 30; t++) {
+        await sleep(200)
+        const now = await page.evaluate(() => ({
+          y: window.scrollY,
+          active: [...document.querySelectorAll('#truuna .gallery-scroller > li')].findIndex((l) =>
+            l.hasAttribute('data-active'),
+          ),
+        }))
+        value = now.active
+        if (Math.abs(now.y - prev) < 1 && value >= 0) break
+        prev = now.y
+      }
+      return value
+    }
+    const a0 = await activeAt(0.08)
+    const a1 = await activeAt(0.5)
+    const a2 = await activeAt(0.92)
+    check(
+      'strip: scrolling puts each screen forward in turn',
+      a0 === 0 && a1 > a0 && a2 > a1,
+      `screen ${a0} → ${a1} → ${a2}`,
+    )
+
+    // Below desktop width nothing is pinned, so nothing steps one item at a
+    // time: every highlight and every skill group is shown as a plain list.
+    await page.setViewport({ width: 900, height: 900 })
+    for (const y of [0.3, 0.5, 0.75]) {
+      await page.evaluate((y) => window.scrollTo(0, document.documentElement.scrollHeight * y), y)
+      await sleep(400)
+    }
+    const narrow = await page.evaluate(() => ({
+      tickers: document.querySelectorAll('[data-ticker]').length,
+      highlights: [...document.querySelectorAll('#truuna .highlights-list > li')].filter(
+        (li) => getComputedStyle(li).opacity === '1',
+      ).length,
+    }))
+    check(
+      '900 px: no section steps through its items; every highlight shows',
+      narrow.tickers === 0 && narrow.highlights >= 5,
+      JSON.stringify(narrow),
+    )
+    await page.setViewport({ width: 1440, height: 900 })
+    await sleep(800)
+
+    // The cursor ring: absent until the mouse moves, then trailing it, wider
+    // over a link, and never in the way of a click.
+    const ring = () =>
+      page.evaluate(() => {
+        const el = document.querySelector('.cursor-ring')
+        const cs = el && getComputedStyle(el)
+        return {
+          found: !!el,
+          opacity: cs ? Number(cs.opacity) : 0,
+          hot: !!el?.hasAttribute('data-hot'),
+          inert: cs?.pointerEvents === 'none',
+        }
+      })
+    const before = await ring()
+    check(
+      'cursor ring: present, inert, and hidden before the mouse moves',
+      before.found && before.inert && before.opacity === 0,
+      JSON.stringify(before),
+    )
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.mouse.move(700, 450)
+    await page.mouse.move(720, 470, { steps: 4 })
+    // Its opacity fades in; poll until it has, rather than read once mid-fade.
+    let moved = await ring()
+    for (let t = 0; t < 20 && moved.opacity <= 0.3; t++) {
+      await sleep(150)
+      moved = await ring()
+    }
+    check('cursor ring: shown once the mouse moves', moved.opacity > 0.3, JSON.stringify(moved))
+    const link = await page.$('header a[href="#work"], nav a[href="#work"]')
+    if (link) {
+      await link.hover()
+      await sleep(400)
+    }
+    const over = await ring()
+    check('cursor ring: widens over a link', !!link && over.hot, JSON.stringify(over))
+    check('scroll redesign: no page errors', !errors.length, errors.slice(0, 2).join(' | '))
     await page.close()
   }
 

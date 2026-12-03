@@ -427,14 +427,18 @@ try {
     await page.goto(`${preview.base}/`, { waitUntil: 'networkidle0', timeout: 60_000 })
     await sleep(2500)
     const state = await page.evaluate(() => {
-      const stages = [...document.querySelectorAll('[data-stage]')]
+      // The reel's frame is a stage too, but never an empty one: without the
+      // scene it shows its flat wall, which must then be visible.
+      const stages = [...document.querySelectorAll('[data-stage]:not([data-stage="reel"])')]
       const row = [...document.querySelectorAll('#truuna ul')].find((u) => u.querySelector('img'))
+      const reel = document.querySelector('[data-stage="reel"] .reel-rows')
       return {
         text: document.body.innerText.length,
         canvas: document.querySelectorAll('canvas').length,
         shownStages: stages.filter((el) => el.getBoundingClientRect().height > 0).length,
         rowHeight: row ? row.getBoundingClientRect().height : 0,
         sceneOff: document.documentElement.hasAttribute('data-scene-off'),
+        reelShown: !reel || getComputedStyle(reel).visibility === 'visible',
       }
     })
     check(
@@ -445,8 +449,8 @@ try {
     check('the page still renders its content', state.text > 2000, `${state.text} characters`)
     check(
       'no empty stages; screenshot galleries still shown',
-      state.shownStages === 0 && state.rowHeight > 100 && state.sceneOff,
-      `${state.shownStages} stages shown, TRUUNA row ${Math.round(state.rowHeight)} px`,
+      state.shownStages === 0 && state.rowHeight > 100 && state.sceneOff && state.reelShown,
+      `${state.shownStages} stages shown, TRUUNA row ${Math.round(state.rowHeight)} px, reel wall ${state.reelShown ? 'shown' : 'hidden'}`,
     )
     await page.close()
   }
@@ -614,15 +618,23 @@ try {
           check(`1440 px: ${name} gets a stage`, !!view.stage)
         }
 
-        const box = await sceneBounds(page, `#${article}`)
         const s = view.stage
-        const inside =
+        const within = (box) =>
           !!s &&
           box.count > 0 &&
           box.left >= s.left - 4 &&
           box.right <= s.right + 4 &&
           box.top >= s.top - 4 &&
           box.bottom <= s.bottom + 4
+        // On a busy machine the layer may not have drawn yet, or the camera may
+        // still be easing in, after the fixed wait in open(). Measure again for
+        // up to about 12 s until it settles; a real fault never does.
+        let box = await sceneBounds(page, `#${article}`)
+        for (let t = 0; t < 6 && !within(box); t++) {
+          await sleep(1500)
+          box = await sceneBounds(page, `#${article}`)
+        }
+        const inside = within(box)
         check(
           `1440 px: ${subject} drawn, and only inside the stage`,
           inside,
@@ -662,7 +674,13 @@ try {
               // Escaped for the template literal: `\s` there would collapse to `s`.
               return Number(new RegExp(`${effect}\\s+(\\d+)`).exec(text)?.[1] ?? -1)
             }, moves.effect)
-          const first = await read()
+          // -1 means the layer has not published a value yet: on a busy machine
+          // it mounts later than the fixed wait. Give it up to 10 s more.
+          let first = await read()
+          for (let t = 0; t < 20 && first < 0; t++) {
+            await sleep(500)
+            first = await read()
+          }
           // Several reads, since the value wraps: one pair a whole lap apart
           // would read as still.
           let second = first
@@ -708,7 +726,16 @@ try {
           const litAt = async (k) => {
             await debug.evaluate(
               (stage, k) => {
-                const r = document.querySelector(`[data-stage="${stage}"]`).getBoundingClientRect()
+                const el = document.querySelector(`[data-stage="${stage}"]`)
+                // A pinned chapter holds its stage still and plays through its own
+                // scroll; otherwise the stage plays as it crosses the screen.
+                const chapter = el.closest('[data-chapter]')
+                const c = chapter?.getBoundingClientRect()
+                if (c && c.height - innerHeight >= innerHeight * 0.2) {
+                  window.scrollTo(0, c.top + scrollY + (c.height - innerHeight) * k)
+                  return
+                }
+                const r = el.getBoundingClientRect()
                 window.scrollTo(0, r.top + scrollY + r.height / 2 - innerHeight * (1 - k))
               },
               stage,
@@ -756,7 +783,16 @@ try {
           const screenAt = async (k) => {
             await debug.evaluate(
               (stage, k) => {
-                const r = document.querySelector(`[data-stage="${stage}"]`).getBoundingClientRect()
+                const el = document.querySelector(`[data-stage="${stage}"]`)
+                // A pinned chapter holds its stage still and plays through its own
+                // scroll; otherwise the stage plays as it crosses the screen.
+                const chapter = el.closest('[data-chapter]')
+                const c = chapter?.getBoundingClientRect()
+                if (c && c.height - innerHeight >= innerHeight * 0.2) {
+                  window.scrollTo(0, c.top + scrollY + (c.height - innerHeight) * k)
+                  return
+                }
+                const r = el.getBoundingClientRect()
                 window.scrollTo(0, r.top + scrollY + r.height / 2 - innerHeight * (1 - k))
               },
               stage,
@@ -768,6 +804,10 @@ try {
               return Number(/screen\s+(\d+)/.exec(text)?.[1] ?? -1)
             })
           }
+          // Warm up: jumping straight into a pinned chapter mounts the layer only
+          // then, and its screenshots are still downloading. Wait until the
+          // sequence reports past its first screen before reading in order.
+          for (let t = 0; t < 8 && (await screenAt(0.9)) < 1; t++);
           const early = await screenAt(0.1)
           const middle = await screenAt(0.5)
           const late = await screenAt(0.9)

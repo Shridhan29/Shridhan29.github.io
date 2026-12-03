@@ -1,7 +1,7 @@
 import { useTexture } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
-import { type Group, type Mesh, MathUtils, SRGBColorSpace } from 'three'
+import { type Group, type Mesh, SRGBColorSpace } from 'three'
 import type { Layer } from '../layers'
 import { PALETTE } from '../palette'
 import { useStagedFrame } from '../useStagedFrame'
@@ -49,7 +49,7 @@ const CENTRED: Origin = {
 }
 
 /** Share of the stage the cascade may fill, leaving room for the turn and the slide. */
-const FILL = 0.74
+const FILL = 0.92
 /** Extra reach of the lateral truck at full travel, in pane units. */
 const TRUCK_REACH = 0.16 * (PAGES.length - 1)
 const DISTANCE = 6
@@ -93,10 +93,11 @@ export function Surface({ layer, index }: { layer: Layer; index: number }) {
       Math.min((fit.width * FILL) / EXTENT.width, (fit.height * FILL) / EXTENT.height),
     )
     // Turned so the stack reads as depth, not as a flat collage.
-    g.rotateY(0.32)
+    // Swings a little as the chapter is read, so the depth keeps showing.
+    g.rotateY(0.32 - fit.travel * 0.12)
 
     // Lateral truck: deeper panes slide further as the stage crosses the screen.
-    const travel = MathUtils.clamp(fit.screenY, -1, 1)
+    const travel = fit.travel
     panes.current.forEach((pane, i) => {
       if (pane) pane.position.x = origin.x + STEP.x * i + travel * TRUCK * i
     })

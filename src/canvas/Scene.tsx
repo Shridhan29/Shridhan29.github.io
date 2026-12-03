@@ -7,6 +7,10 @@ import { CameraRig } from './CameraRig'
 import { Effects } from './Effects'
 import { Lighting } from './Lighting'
 import { Staged } from './Staged'
+import { ScreenCards } from './ScreenCards'
+import { ReelWall } from './ReelWall'
+import { Toolkit } from './layers/Toolkit'
+import { ContactPhone } from './layers/ContactPhone'
 import { Stats } from './Stats'
 import { Warmup } from './Warmup'
 import { Cloud } from './layers/Cloud'
@@ -65,6 +69,10 @@ export default function Scene() {
         >
           <Suspense fallback={null}>
             <CameraRig />
+            {/* The page's screenshots as 3D cards, over every layer. */}
+            <ScreenCards />
+            {/* The wall of screenshots that opens Work. */}
+            <ReelWall />
             <Stats />
             <Lighting />
             <Effects />
@@ -87,8 +95,14 @@ export default function Scene() {
             <Staged stage="core" index={4}>
               <Core layer={LAYERS[4]} index={4} />
             </Staged>
+            <Staged stage="toolkit" index={4}>
+              <Toolkit layer={LAYERS[4]} index={4} />
+            </Staged>
             <Staged stage="cloud" index={5}>
               <Cloud layer={LAYERS[5]} index={5} />
+            </Staged>
+            <Staged stage="contact" index={5}>
+              <ContactPhone layer={LAYERS[5]} index={5} />
             </Staged>
           </Suspense>
         </Canvas>
