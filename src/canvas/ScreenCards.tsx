@@ -17,8 +17,8 @@ import { fitToStage } from './stage'
 /**
  * Every screenshot in the page's strips, drawn as a card in the 3D scene.
  *
- * The strip keeps its layout and does everything it did — it scrolls, drags,
- * snaps, opens the lightbox, is read by screen readers — but each frame marked
+ * The strip keeps its layout and does everything it did — it plays with the
+ * page's scroll, opens the lightbox, is read by screen readers — but each frame marked
  * `data-shot3d` is drawn here instead: a card on the camera ray through the
  * frame, at the frame's size, its screenshot taken straight from the page's
  * already-decoded <img> (no second download). Cards turn toward the middle of

@@ -20,9 +20,9 @@ const caption = 'text-[0.8rem] leading-snug text-mist'
 /**
  * Every screenshot of a project, at its true proportions, in one horizontal
  * strip: nothing is cropped. Phone screens sit in handset frames, web screens in
- * browser frames. The strip snaps, drags with a mouse, swipes on touch, scrolls
- * with the arrow keys when focused, and has round previous/next buttons. Any
- * screenshot opens full size in the lightbox.
+ * browser frames. The page's scroll plays the strip (see `useScrollStrip`);
+ * touch and the arrow keys still move it. Any screenshot opens full size in the
+ * lightbox.
  */
 export function Gallery({ project }: { project: Project }) {
   const [open, setOpen] = useState<number | null>(null)
