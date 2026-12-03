@@ -89,11 +89,31 @@ function atlas(chips: Chip[]) {
   canvas.width = cols * SLOT_W
   canvas.height = rows * SLOT_H
   const ctx = canvas.getContext('2d')!
-  const font = getComputedStyle(document.documentElement).getPropertyValue('--font-display')
-  ctx.font = `600 30px ${font || 'system-ui, sans-serif'}`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  const rects = chips.map((chip, i) => {
+  const rects = chips.map((_, i) => {
+    const x = (i % cols) * SLOT_W
+    const y = Math.floor(i / cols) * SLOT_H
+    // UV rectangle of the slot: offset and size, origin bottom left.
+    return [
+      x / canvas.width,
+      1 - (y + SLOT_H) / canvas.height,
+      SLOT_W / canvas.width,
+      SLOT_H / canvas.height,
+    ]
+  })
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+
+  /** Draws every chip; run again once the site's font has loaded. */
+  const draw = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    const font = getComputedStyle(document.documentElement).getPropertyValue('--font-display')
+    ctx.font = `600 30px ${font || 'system-ui, sans-serif'}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    chips.forEach((chip, i) => drawChip(chip, i))
+    texture.needsUpdate = true
+  }
+  const drawChip = (chip: Chip, i: number) => {
     const x = (i % cols) * SLOT_W
     const y = Math.floor(i / cols) * SLOT_H
     const w = Math.min(SLOT_W - 8, ctx.measureText(chip.label).width + 44)
@@ -110,17 +130,9 @@ function atlas(chips: Chip[]) {
     ctx.stroke()
     ctx.fillStyle = '#ffffff'
     ctx.fillText(chip.label, x + SLOT_W / 2, y + SLOT_H / 2 + 1, SLOT_W - 40)
-    // UV rectangle of the slot: offset and size, origin bottom left.
-    return [
-      x / canvas.width,
-      1 - (y + SLOT_H) / canvas.height,
-      SLOT_W / canvas.width,
-      SLOT_H / canvas.height,
-    ]
-  })
-  const texture = new CanvasTexture(canvas)
-  texture.colorSpace = SRGBColorSpace
-  return { texture, rects }
+  }
+  draw()
+  return { texture, rects, draw }
 }
 
 /** One colour per group, from the scene's accents. */
@@ -133,7 +145,15 @@ export function Toolkit({ layer, index }: { layer: Layer; index: number }) {
   const gl = useThree((s) => s.gl)
   const chips = useMemo(layout, [])
   const facings = useMemo(() => groupFacings(chips), [chips])
-  const { texture, rects } = useMemo(() => atlas(chips), [chips])
+  const { texture, rects, draw } = useMemo(() => atlas(chips), [chips])
+  // Drawn at once with whatever font is ready; again when the site's font is.
+  useEffect(() => {
+    let live = true
+    void document.fonts.ready.then(() => live && draw())
+    return () => {
+      live = false
+    }
+  }, [draw])
   /** Eased 0..1 per chip: how lit it is. */
   const lit = useMemo(() => new Float32Array(chips.length), [chips])
 

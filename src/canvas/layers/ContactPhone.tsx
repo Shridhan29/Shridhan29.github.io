@@ -169,6 +169,16 @@ export function ContactPhone({ layer, index }: { layer: Layer; index: number }) 
   const drawn = useRef({ typed: -1, ready: -1, caret: true })
 
   useEffect(() => () => texture.dispose(), [texture])
+  // Redraw once the site's font has loaded, in case the first drawing used a fallback.
+  useEffect(() => {
+    let live = true
+    void document.fonts.ready.then(() => {
+      if (live) drawn.current = { ...drawn.current, typed: -1 }
+    })
+    return () => {
+      live = false
+    }
+  }, [])
   useEffect(() => () => screen.dispose(), [screen])
 
   useStagedFrame('contact', index, group, DISTANCE, (fit, state) => {
