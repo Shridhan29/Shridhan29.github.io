@@ -116,12 +116,17 @@ export function Orbit({ layer, index }: { layer: Layer; index: number }) {
     const time = state.clock.elapsedTime
     m.position.x = MathUtils.damp(m.position.x, t.x, 3, delta)
     m.position.y = MathUtils.damp(m.position.y, t.y, 3, delta)
-    m.scale.setScalar(MathUtils.damp(m.scale.x, t.scale, 3, delta))
+    // As the hero scrolls away the slab turns and draws back into the sky, gone
+    // before the stats under the headline reach where it stood: left in place it
+    // floated over them.
+    const leaving = MathUtils.smoothstep(window.scrollY / window.innerHeight, 0.08, 0.45)
+    m.scale.setScalar(MathUtils.damp(m.scale.x, t.scale * (1 - leaving), 5, delta))
     // Not drawn at all when there is no room for it.
     m.visible = m.scale.x > 0.01
     // A slow swing rather than a full turn: every angle in this range catches
     // the rim light, so the slab never goes edge-on or reads as a flat hole.
-    m.rotation.y = -0.55 + Math.sin(time * 0.18) * 0.4
+    m.rotation.y = -0.55 + Math.sin(time * 0.18) * 0.4 + leaving * 1.4
+    m.rotation.x = leaving * -0.5
     // The rim's hue drifts with the same clock as the swing.
     if (rim.current) {
       rim.current.uniforms.uTime.value = time

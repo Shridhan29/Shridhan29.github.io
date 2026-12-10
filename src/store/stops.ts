@@ -14,33 +14,60 @@ import { LAYERS } from '@/canvas/layers'
 /** A layer arrives when its content's top is this far down the viewport. */
 const ARRIVE_AT = 0.25
 
-/** Scroll offset, in px, at which each layer is fully in view. Non-decreasing. */
-export function measureStops(): number[] {
+/**
+ * Where each layer is fully in view, in px of document scroll: it arrives at
+ * `arrive` and holds until `leave`. A layer holds while one of its project
+ * chapters is pinned (`[data-chapter]` taller than the viewport), so the scene
+ * stays with the project being read and travels only between chapters.
+ * Both are non-decreasing across layers, and `arrive <= leave`.
+ */
+export type Stop = { arrive: number; leave: number }
+
+/** An element's top in document px. */
+const top = (el: Element) => el.getBoundingClientRect().top + window.scrollY
+
+export function measureStops(): Stop[] {
   const max = document.documentElement.scrollHeight - window.innerHeight
-  let previous = 0
-  return LAYERS.map((layer, i) => {
-    if (i === 0) return 0
+  const vh = window.innerHeight
+  const tops = LAYERS.map((layer) => {
     const el = document.getElementById(layer.section)
-    const top = el ? el.getBoundingClientRect().top + window.scrollY : max
-    const stop = Math.min(max, Math.max(previous, top - window.innerHeight * ARRIVE_AT))
-    previous = stop
-    return stop
+    return el ? top(el) : max + vh * ARRIVE_AT
   })
+  const pinned = [...document.querySelectorAll('[data-chapter]')]
+    .map((el) => ({ start: top(el), end: top(el) + el.getBoundingClientRect().height - vh }))
+    .filter((c) => c.end - c.start >= vh * 0.2)
+
+  const stops: Stop[] = []
+  let previous = 0
+  LAYERS.forEach((_, i) => {
+    const arrive = i === 0 ? 0 : Math.min(max, Math.max(previous, tops[i] - vh * ARRIVE_AT))
+    // Hold through the pinned chapters between this layer's content and the next layer's.
+    const next = i + 1 < tops.length ? tops[i + 1] : Infinity
+    let leave = arrive
+    for (const c of pinned) {
+      if (i > 0 && c.start >= tops[i] - 1 && c.start < next) leave = Math.max(leave, c.end)
+    }
+    const nextArrive = i + 1 < tops.length ? tops[i + 1] - vh * ARRIVE_AT : max
+    leave = Math.min(max, Math.max(arrive, Math.min(leave, nextArrive)))
+    stops.push({ arrive, leave })
+    previous = leave
+  })
+  return stops
 }
 
 /** Document scroll in px → journey 0..1. */
-export function toJourney(scroll: number, stops: number[]): number {
+export function toJourney(scroll: number, stops: Stop[]): number {
   const last = stops.length - 1
-  if (scroll <= stops[0]) return 0
-  if (scroll >= stops[last]) return 1
-  for (let i = 0; i < last; i++) {
-    const from = stops[i]
-    const to = stops[i + 1]
-    if (scroll < to) {
+  for (let i = 0; i <= last; i++) {
+    const { arrive, leave } = stops[i]
+    if (scroll < arrive) {
+      if (i === 0) return 0
+      const from = stops[i - 1].leave
       // Two layers on the same stop (the page ran out first): jump, don't divide by zero.
-      const local = to > from ? (scroll - from) / (to - from) : 1
-      return (i + local) / last
+      const local = arrive > from ? (scroll - from) / (arrive - from) : 1
+      return (i - 1 + local) / last
     }
+    if (scroll <= leave) return i / last
   }
   return 1
 }

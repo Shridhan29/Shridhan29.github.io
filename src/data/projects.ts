@@ -147,6 +147,8 @@ export const projects: Project[] = [
     dir: 'dms',
     widths: [800, 1600],
     shots: [
+      // In the app's own order: log in, sell, then the back office.
+      { slug: '01-login', alt: 'Dairy POS login screen', kind: 'web' },
       {
         slug: '02-point-of-sale',
         alt: 'Point of sale screen with RFID scanner and customer selection',
@@ -160,7 +162,6 @@ export const projects: Project[] = [
         kind: 'web',
         size: [1600, 823],
       },
-      { slug: '01-login', alt: 'Dairy POS login screen', kind: 'web' },
     ],
   },
   {

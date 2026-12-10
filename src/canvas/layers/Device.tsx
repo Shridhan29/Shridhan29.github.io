@@ -1,6 +1,6 @@
 import { RoundedBox } from '@react-three/drei'
 import { useRef } from 'react'
-import { type Group, MathUtils } from 'three'
+import { type Group } from 'three'
 import type { Layer } from '../layers'
 import { PALETTE } from '../palette'
 import { Glow } from '../shared/Glow'
@@ -51,9 +51,9 @@ export function Device({ layer, index }: { layer: Layer; index: number }) {
     g.scale.setScalar((fit.height * FILL) / BODY[1])
     // A three-quarter turn that breathes, and a tilt that follows the stage up
     // the screen, so the phone reads as an object in space, not a sticker.
-    g.rotateY(-0.38 + Math.sin(state.clock.elapsedTime * 0.35) * 0.06)
-    g.rotateX(MathUtils.clamp(fit.screenY, -1, 1) * -0.12)
-    flow.current = (MathUtils.clamp(fit.screenY, -1, 1) + 1) / 2
+    g.rotateY(-0.38 + fit.travel * 0.32 + Math.sin(state.clock.elapsedTime * 0.35) * 0.05)
+    g.rotateX(fit.travel * -0.12)
+    flow.current = (fit.travel + 1) / 2
   })
 
   return (

@@ -85,7 +85,7 @@ export function Core({ layer, index }: { layer: Layer; index: number }) {
     g.scale.setScalar(Math.min((fit.width * 0.8) / 3.1, (fit.height * 0.8) / 2.4))
     // Forward push: the diagram leans in as the column rises through the screen.
     g.rotateY(-0.35 + Math.sin(state.clock.elapsedTime * 0.25) * 0.04)
-    g.rotateX(0.18 + MathUtils.clamp(fit.screenY, -1, 1) * -0.08)
+    g.rotateX(0.18 + fit.travel * -0.08)
 
     // Packets ride the curves; each line's packets are evenly spaced and all
     // move together, so the diagram reads as one continuous request path.

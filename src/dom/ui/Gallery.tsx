@@ -18,136 +18,231 @@ function offShape(shot: Shot) {
 const caption = 'text-[0.8rem] leading-snug text-mist'
 
 /**
- * Every screenshot of a project, at its true proportions: nothing is cropped.
- *
- * Phone screens sit in a row of handset frames (a sideways scroller on narrow
- * screens). Web screens sit in browser frames, two to a row, large enough to
- * read. Any of them opens full size in a lightbox.
+ * Every screenshot of a project, at its true proportions, in one horizontal
+ * strip: nothing is cropped. Phone screens sit in handset frames, web screens in
+ * browser frames. The page's scroll plays the strip (see `useScrollStrip`);
+ * touch and the arrow keys still move it. Any screenshot opens full size in the
+ * lightbox.
  */
 export function Gallery({ project }: { project: Project }) {
   const [open, setOpen] = useState<number | null>(null)
   const phone = project.shots[0]?.kind === 'phone'
+  const track = useRef<HTMLDivElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
+  const strip = useRef<HTMLUListElement>(null)
+  useScrollStrip(track, frame, strip)
 
   return (
-    <>
-      {phone ? (
-        <PhoneRow project={project} onOpen={setOpen} />
-      ) : (
-        <WebGrid project={project} onOpen={setOpen} />
-      )}
-      <Lightbox project={project} index={open} onChange={setOpen} />
-    </>
-  )
-}
-
-type RowProps = { project: Project; onOpen: (i: number) => void }
-
-function PhoneRow({ project, onOpen }: RowProps) {
-  return (
-    <ul
-      className="gallery-scroller -mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto px-1 pt-1 pb-4 md:gap-6 lg:grid lg:grid-cols-5 lg:overflow-visible lg:pb-1"
-      // A row that scrolls sideways must be reachable without a pointer: focus
-      // it and the arrow keys scroll it (6.5, axe scrollable-region-focusable).
-      tabIndex={0}
-      aria-label={`${project.name} screens, scrollable`}
-    >
-      {project.shots.map((shot, i) => (
-        // `relative` keeps anything absolutely positioned inside the scroller,
-        // so nothing escapes overflow-x and widens the page on phones.
-        <li
-          key={shot.slug}
-          className="relative w-[46vw] max-w-[200px] shrink-0 snap-start lg:w-auto lg:max-w-none"
+    <div ref={track} className="strip-track">
+      <div ref={frame} className="strip-frame">
+        <h4 className="mb-5 font-mono text-xs tracking-[0.16em] text-mist uppercase">
+          Screens
+          <span className="ml-3 tracking-normal normal-case">
+            {project.shots.length}
+            <span className="hidden sm:inline"> · select to enlarge</span>
+          </span>
+        </h4>
+        <ul
+          ref={strip}
+          className="gallery-scroller -mx-1 flex gap-4 overflow-x-auto px-1 pt-1 pb-4 md:gap-6"
+          // A row that scrolls sideways must be reachable without a pointer: focus
+          // it and the arrow keys scroll it (6.5, axe scrollable-region-focusable).
+          tabIndex={0}
+          aria-label={`${project.name} screens, scrollable`}
         >
-          <figure className="group">
-            <button
-              type="button"
-              onClick={() => onOpen(i)}
-              aria-label={`Enlarge: ${shot.alt}`}
-              className="shot-frame block w-full rounded-[1.4rem] p-1.5"
-            >
-              <Picture
-                base={`/img/${project.dir}/${shot.slug}`}
-                widths={project.widths}
-                width={sizeOf(shot)[0]}
-                height={sizeOf(shot)[1]}
-                alt={shot.alt}
-                sizes="(max-width: 1024px) 46vw, 18vw"
-                className="aspect-[1080/1920] w-full rounded-[1.05rem] bg-ink object-contain"
-              />
-            </button>
-            <figcaption className={`mt-3 px-1 ${caption}`}>{shot.alt}</figcaption>
-          </figure>
-        </li>
-      ))}
-    </ul>
+          {project.shots.map((shot, i) => {
+            const openShot = () => setOpen(i)
+            return phone ? (
+              <PhoneItem key={shot.slug} project={project} shot={shot} onOpen={openShot} />
+            ) : (
+              <WebItem key={shot.slug} project={project} shot={shot} onOpen={openShot} />
+            )
+          })}
+        </ul>
+      </div>
+      <Lightbox project={project} index={open} onChange={setOpen} />
+    </div>
   )
 }
 
-function WebGrid({ project, onOpen }: RowProps) {
+/**
+ * Scrolling the page plays the strip. Its frame holds in the middle of the
+ * viewport (sticky) for a stretch of page scroll, and across that stretch each
+ * screen in turn is put forward (`data-active` on its item, which the 3D cards
+ * lift and light while the others dim) while the strip slides to keep it in
+ * view. A strip whose screens all fit still holds and steps through them; one
+ * that overflows also slides from its first screen to its last. No buttons,
+ * no dragging. The strip stays a real scroller, so keyboard and touch still
+ * move it.
+ */
+function useScrollStrip(
+  trackRef: React.RefObject<HTMLDivElement | null>,
+  frameRef: React.RefObject<HTMLDivElement | null>,
+  stripRef: React.RefObject<HTMLUListElement | null>,
+) {
+  useEffect(() => {
+    const track = trackRef.current
+    const frame = frameRef.current
+    const strip = stripRef.current
+    if (!track || !frame || !strip) return
+    const items = [...strip.children] as HTMLElement[]
+    /** Strip pixels moved per pixel of page scroll: a little faster than the page. */
+    const SPEED = 1.5
+    /** Page scroll per screen, in viewport heights, when the strip barely slides. */
+    const PER_SCREEN = 0.32
+    let extra = 0
+    let run = 0
+    let top = 0
+    let active = -1
+    let raf = 0
+
+    const measure = () => {
+      extra = Math.max(0, strip.scrollWidth - strip.clientWidth)
+      run =
+        items.length > 1
+          ? Math.max(extra / SPEED, items.length * PER_SCREEN * window.innerHeight)
+          : 0
+      // Hold the frame centred in the viewport, below the nav.
+      top = Math.max(88, (window.innerHeight - frame.offsetHeight) / 2)
+      if (run > 0) {
+        track.style.height = `${frame.offsetHeight + run}px`
+        frame.style.position = 'sticky'
+        frame.style.top = `${top}px`
+      } else {
+        track.style.height = ''
+        frame.style.position = ''
+        frame.style.top = ''
+      }
+      update()
+    }
+    const update = () => {
+      raf = 0
+      if (run <= 0) return
+      const progress = Math.min(1, Math.max(0, (top - track.getBoundingClientRect().top) / run))
+      strip.scrollLeft = progress * extra
+      // Outside the held stretch no screen is put forward.
+      const inside = progress > 0 && progress < 1
+      const next = inside ? Math.min(items.length - 1, Math.floor(progress * items.length)) : -1
+      if (next !== active) {
+        items[active]?.removeAttribute('data-active')
+        items[next]?.setAttribute('data-active', '')
+        active = next
+        strip.toggleAttribute('data-playing', next >= 0)
+      }
+    }
+    const schedule = () => (raf ||= requestAnimationFrame(update))
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(strip)
+    observer.observe(frame)
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', measure)
+    return () => {
+      cancelAnimationFrame(raf)
+      observer.disconnect()
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', measure)
+    }
+  }, [trackRef, frameRef, stripRef])
+}
+
+type ItemProps = { project: Project; shot: Shot; onOpen: () => void }
+
+function PhoneItem({ project, shot, onOpen }: ItemProps) {
   return (
-    <ul className="grid gap-5 sm:grid-cols-2 lg:gap-6">
-      {project.shots.map((shot, i) => {
-        const [w, h] = sizeOf(shot)
-        return (
-          <li key={shot.slug}>
-            <figure className="group flex h-full flex-col">
-              {/* The frame holds the browser bar and the button; the bar sits
-                  outside the button so its address is not read as part of the
-                  button's name. */}
-              <div className="shot-frame flex w-full flex-1 flex-col overflow-hidden rounded-xl">
-                <span
-                  aria-hidden
-                  className="grid grid-cols-[auto_1fr_auto] items-center gap-3 border-b border-line px-3 py-2"
-                >
-                  <span className="flex gap-1.5">
-                    <span className="size-2 rounded-full bg-line-strong" />
-                    <span className="size-2 rounded-full bg-line-strong" />
-                    <span className="size-2 rounded-full bg-line-strong" />
-                  </span>
-                  {project.host && (
-                    <span className="justify-self-center truncate rounded-md bg-white/[0.04] px-3 py-0.5 font-mono text-[0.68rem] text-mist">
-                      {project.host}
-                    </span>
-                  )}
-                  <span className="w-[2.6rem]" />
-                </span>
-                {/* Never cropped: the frame keeps the common browser shape, and a
-                    screenshot of another shape fits inside it over a blurred copy
-                    of itself rather than over bare bars. */}
-                <button
-                  type="button"
-                  onClick={() => onOpen(i)}
-                  aria-label={`Enlarge: ${shot.alt}`}
-                  className="relative my-auto block w-full cursor-zoom-in overflow-hidden bg-ink"
-                >
-                  {offShape(shot) && (
-                    // An <img>, not a CSS background, so it loads lazily like the
-                    // screenshot itself; decorative, so presentation and no alt.
-                    <img
-                      src={`/img/${project.dir}/${shot.slug}-${project.widths[0]}.avif`}
-                      role="presentation"
-                      loading="lazy"
-                      decoding="async"
-                      className="absolute inset-0 size-full scale-110 object-cover opacity-40 blur-2xl"
-                    />
-                  )}
-                  <Picture
-                    base={`/img/${project.dir}/${shot.slug}`}
-                    widths={project.widths}
-                    width={w}
-                    height={h}
-                    alt={shot.alt}
-                    sizes="(max-width: 640px) 92vw, 44vw"
-                    className="relative aspect-[1600/828] h-auto w-full object-contain"
-                  />
-                </button>
-              </div>
-              <figcaption className={`mt-3 px-0.5 ${caption}`}>{shot.alt}</figcaption>
-            </figure>
-          </li>
-        )
-      })}
-    </ul>
+    // `relative` keeps anything absolutely positioned inside the scroller, so
+    // nothing escapes overflow-x and widens the page on phones.
+    <li
+      data-phone
+      className="relative w-[46vw] max-w-[220px] shrink-0 snap-start sm:w-[220px] xl:w-[240px] xl:max-w-[240px]"
+    >
+      <figure className="group">
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`Enlarge: ${shot.alt}`}
+          // Drawn as a 3D card where the scene runs (src/canvas/ScreenCards.tsx).
+          data-shot3d
+          className="shot-frame block w-full rounded-[1.4rem] p-1.5"
+        >
+          <Picture
+            base={`/img/${project.dir}/${shot.slug}`}
+            widths={project.widths}
+            width={sizeOf(shot)[0]}
+            height={sizeOf(shot)[1]}
+            alt={shot.alt}
+            sizes="(max-width: 640px) 46vw, 240px"
+            className="pointer-events-none aspect-[1080/1920] w-full rounded-[1.05rem] bg-ink object-contain"
+          />
+        </button>
+        <figcaption className={`mt-3 px-1 ${caption}`}>{shot.alt}</figcaption>
+      </figure>
+    </li>
+  )
+}
+
+function WebItem({ project, shot, onOpen }: ItemProps) {
+  const [w, h] = sizeOf(shot)
+  return (
+    <li className="relative w-[86%] shrink-0 snap-start sm:w-[70%] lg:w-[80%] 2xl:w-[62%]">
+      <figure className="group flex h-full flex-col">
+        {/* The frame holds the browser bar and the button; the bar sits outside
+            the button so its address is not read as part of the button's name. */}
+        <div
+          data-shot3d
+          className="shot-frame flex w-full flex-1 flex-col overflow-hidden rounded-xl"
+        >
+          <span
+            aria-hidden
+            className="grid grid-cols-[auto_1fr_auto] items-center gap-3 border-b border-line px-3 py-2"
+          >
+            <span className="flex gap-1.5">
+              <span className="size-2 rounded-full bg-line-strong" />
+              <span className="size-2 rounded-full bg-line-strong" />
+              <span className="size-2 rounded-full bg-line-strong" />
+            </span>
+            {project.host && (
+              <span className="justify-self-center truncate rounded-md bg-white/[0.04] px-3 py-0.5 font-mono text-[0.68rem] text-mist">
+                {project.host}
+              </span>
+            )}
+            <span className="w-[2.6rem]" />
+          </span>
+          {/* Never cropped: the frame keeps the common browser shape, and a
+              screenshot of another shape fits inside it over a blurred copy of
+              itself rather than over bare bars. */}
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label={`Enlarge: ${shot.alt}`}
+            className="relative my-auto block w-full cursor-zoom-in overflow-hidden bg-ink"
+          >
+            {offShape(shot) && (
+              // An <img>, not a CSS background, so it loads lazily like the
+              // screenshot itself; decorative, so presentation and no alt.
+              <img
+                src={`/img/${project.dir}/${shot.slug}-${project.widths[0]}.avif`}
+                role="presentation"
+                loading="lazy"
+                decoding="async"
+                className="pointer-events-none absolute inset-0 size-full scale-110 object-cover opacity-40 blur-2xl"
+              />
+            )}
+            <Picture
+              base={`/img/${project.dir}/${shot.slug}`}
+              widths={project.widths}
+              width={w}
+              height={h}
+              alt={shot.alt}
+              sizes="(max-width: 640px) 86vw, (max-width: 1024px) 60vw, 46vw"
+              className="pointer-events-none relative aspect-[1600/828] h-auto w-full object-contain"
+            />
+          </button>
+        </div>
+        <figcaption className={`mt-3 px-0.5 ${caption}`}>{shot.alt}</figcaption>
+      </figure>
+    </li>
   )
 }
 

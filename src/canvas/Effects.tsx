@@ -2,6 +2,7 @@ import {
   Bloom,
   ChromaticAberration,
   EffectComposer,
+  FXAA,
   ToneMapping,
   Vignette,
 } from '@react-three/postprocessing'
@@ -15,7 +16,7 @@ import { useScrollStore } from '@/store/useScrollStore'
  * Post-processing (4.8), gated by quality tier (ARCHITECTURE §7).
  *
  *   high    bloom, vignette, a trace of chromatic aberration
- *   medium  bloom only
+ *   medium  bloom, and FXAA for the edges; no tone mapping (see below)
  *   low     no composer at all — the renderer draws straight to the screen
  *
  * Bloom is selective by brightness, not by object: the threshold sits at 1.0,
@@ -25,8 +26,20 @@ import { useScrollStore } from '@/store/useScrollStore'
  * The product screens stay sharp, and the copy over them stays readable.
  *
  * The composer renders into a half-float buffer and turns the renderer's own
- * tone mapping off, so tone mapping is re-applied here as the last effect, with
- * the same ACES curve the renderer uses on the Low tier.
+ * tone mapping off, so on High tone mapping is re-applied here as the last
+ * effect. Not on Medium: there, on Intel integrated graphics, the tone-mapping
+ * pass posterized near-white — a screenshot's pale background broke into flat
+ * blocks two levels apart, following the image's compression blocks — and
+ * nothing short of removing the pass cured it. Medium's bloom is a little
+ * softer instead, so the glows it no longer rolls off do not flare.
+ *
+ * Edges: the composer draws into its own buffer, so the canvas's built-in
+ * antialiasing never reaches it. High multisamples that buffer. Medium, the tier
+ * of most laptops with integrated graphics, cannot afford to, and without
+ * anything every edge in the scene stepped like a staircase; FXAA smooths them
+ * as one cheap pass at the end, and catches the edges shaders draw themselves,
+ * which multisampling does not. (SMAA looks a touch crisper but ships two
+ * lookup images, 57 KB gzipped; FXAA is a shader, 2 KB.)
  *
  * No depth of field: the content is placed on stages beside the copy and is
  * meant to be read, and a focus blur over a product screen works against that.
@@ -70,10 +83,10 @@ export function Effects() {
         mipmapBlur
         luminanceThreshold={1}
         luminanceSmoothing={0.08}
-        intensity={0.7}
+        intensity={0.55}
         radius={0.6}
       />
-      <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+      <FXAA />
     </EffectComposer>
   )
 }
