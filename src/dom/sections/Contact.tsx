@@ -129,7 +129,7 @@ export function Contact() {
           )}
         </div>
 
-        <form onSubmit={onSubmit} className="card space-y-7 self-start p-5 sm:p-8 xl:p-10">
+        <form onSubmit={onSubmit} className="card tilt-in space-y-7 self-start p-5 sm:p-8 xl:p-10">
           <div>
             <label
               htmlFor="name"

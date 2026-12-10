@@ -16,14 +16,15 @@ import { useScrollStore } from '@/store/useScrollStore'
  * A display that advances through a sequence of real screenshots.
  *
  * `progress` (0 → 1, read every frame) walks the sequence: each screen holds,
- * then cross-fades into the next, so scrolling past the device plays the app's
- * flow rather than smearing the screens together. Two samplers and a mix — no
- * per-screen meshes, one draw call however many screens there are.
+ * then the next pushes in from the right as it would on the phone, so scrolling
+ * past the device plays the app's flow rather than smearing the screens
+ * together. Two samplers — no per-screen meshes, one draw call however many
+ * screens there are.
  *
  * With `spill`, the screen's light falls on what surrounds it: a ring of
  * additive light just behind the display, fading out over `spill` world units,
  * coloured by the average colour of the screen in view and following the
- * cross-fade. One more draw call, and no real-time light.
+ * transition. One more draw call, and no real-time light.
  */
 export function ScreenSequence({
   urls,
@@ -82,7 +83,18 @@ export function ScreenSequence({
           uniform float uMix;
           varying vec2 vUv;
           void main() {
-            gl_FragColor = mix(texture2D(uFrom, vUv), texture2D(uTo, vUv), uMix);
+            // A push, as a phone moves between screens: the next screen slides
+            // in from the right over the current one, which falls back a little
+            // to the left and dims, with a soft shadow along the incoming edge.
+            // A cross-fade showed both screens' text at once, on top of each other.
+            float edge = 1.0 - uMix;
+            if (vUv.x >= edge) {
+              gl_FragColor = texture2D(uTo, vec2(vUv.x - edge, vUv.y));
+            } else {
+              vec2 back = vec2(vUv.x + uMix * 0.3, vUv.y);
+              float shade = 1.0 - 0.45 * uMix - 0.25 * smoothstep(edge - 0.06, edge, vUv.x) * step(0.001, uMix);
+              gl_FragColor = vec4(texture2D(uFrom, back).rgb * shade, 1.0);
+            }
           }
         `,
       }),
@@ -144,7 +156,7 @@ export function ScreenSequence({
     const index = Math.min(steps - 1, Math.floor(walked))
     material.uniforms.uFrom.value = textures[index]
     material.uniforms.uTo.value = textures[index + 1]
-    // Hold, then flip: the fade happens in the middle third of each step.
+    // Hold, then flip: the push happens in the middle third of each step.
     const mix = MathUtils.smoothstep(walked - index, 0.35, 0.65)
     material.uniforms.uMix.value = mix
     if (spillMaterial) {

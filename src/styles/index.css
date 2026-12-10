@@ -157,6 +157,17 @@ body {
   }
 }
 
+@keyframes tilt-in {
+  from {
+    opacity: 0.3;
+    transform: perspective(1200px) translateY(40px) translateZ(-90px) rotateX(18deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes reveal-in {
   from {
     opacity: 0;
@@ -251,6 +262,19 @@ body {
       animation-timeline: --para;
       animation-range: cover calc(12% + (var(--i) / var(--n)) * 32%) cover
         calc(12% + ((var(--i) + 3) / var(--n)) * 32%);
+    }
+
+    /* Panels that swing up into place as they enter: tipped back from their
+       lower edge and set a little into the page, flat once they are well on
+       screen. The same move the 3D screenshot cards make, for the panels that
+       stay in the page — the engineering notes, the job, the form. Measured
+       in pixels of entry, not a share of it, so a tall panel settles as soon
+       as a short one does. */
+    .tilt-in {
+      transform-origin: 50% 100%;
+      animation: tilt-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0px entry 420px;
     }
 
     /* Cards rising in as they enter; --d (the card's column) staggers them. */

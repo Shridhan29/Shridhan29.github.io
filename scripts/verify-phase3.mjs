@@ -353,7 +353,16 @@ try {
     ['1024 px', { width: 1024, height: 768 }, false],
   ]) {
     const { page, errors, external } = await openTop(browser, preview.base, viewport)
-    const { calls, name } = await overlay(page)
+    // The first seconds can include warm-up frames that draw every layer once
+    // to compile its shaders; under load they outlast openTop's wait. Read once
+    // the count has held for three readings in a row.
+    let { calls, name } = await overlay(page)
+    for (let held = 0, t = 0; held < 3 && t < 40; t++) {
+      await sleep(250)
+      const next = await overlay(page)
+      held = next.calls === calls ? held + 1 : 0
+      ;({ calls, name } = next)
+    }
 
     check(`${label}: no page or console errors`, !errors.length, errors.slice(0, 2).join(' | '))
     check(

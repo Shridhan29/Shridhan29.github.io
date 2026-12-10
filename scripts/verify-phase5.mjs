@@ -510,26 +510,30 @@ try {
     // the page scrolls, and the strip moves from its first screen to its last.
     // No buttons. aashman.in's wide browser screens always overflow at 1440 px.
     const stripAt = async (k) => {
-      await page.evaluate((k) => {
+      const target = await page.evaluate((k) => {
         const track = document.querySelector('#aashman .strip-track')
         const frame = track.firstElementChild
         const t = track.getBoundingClientRect()
         const top = parseFloat(frame.style.top || '0')
-        window.scrollTo(0, t.top + scrollY - top + (t.height - frame.offsetHeight) * k)
+        const y = Math.round(t.top + scrollY - top + (t.height - frame.offsetHeight) * k)
+        window.scrollTo(0, y)
+        return Math.min(y, document.documentElement.scrollHeight - innerHeight)
       }, k)
-      // Let the smoothed scroll arrive, then read once it stops moving.
+      // Let the smoothed scroll arrive, then read once it stops moving. Both the
+      // page and the strip must have stopped, with the page at its target: under
+      // load the strip could sit still for a reading before the scroll began.
       let prev = -1
       let now = 0
-      for (let t = 0; t < 30; t++) {
+      for (let t = 0; t < 40; t++) {
         await sleep(200)
         now = await page.evaluate(() => {
           const u = document.querySelector('#aashman ul[tabindex="0"]')
-          return { left: u.scrollLeft, max: u.scrollWidth - u.clientWidth }
+          return { left: u.scrollLeft, max: u.scrollWidth - u.clientWidth, y: scrollY }
         })
-        if (Math.abs(now.left - prev) < 1) break
+        if (Math.abs(now.left - prev) < 1 && Math.abs(now.y - target) < 2) break
         prev = now.left
       }
-      return now
+      return { left: now.left, max: now.max }
     }
     const controls = await page.evaluate(() => ({
       focusable: document.querySelector('#aashman ul[tabindex="0"]') !== null,

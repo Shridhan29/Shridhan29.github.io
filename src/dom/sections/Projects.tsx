@@ -84,7 +84,7 @@ function Highlights({ items }: { items: string[] }) {
  */
 function Detail({ project }: { project: Project }) {
   return (
-    <section className="rounded-xl border border-line bg-void/40 px-5 py-5">
+    <section className="tilt-in rounded-xl border border-line bg-void/40 px-5 py-5">
       <h4 className="mb-4 font-mono text-xs tracking-[0.14em] text-bone uppercase">
         Engineering detail
       </h4>

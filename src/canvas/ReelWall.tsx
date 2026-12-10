@@ -89,6 +89,7 @@ function Wall({ frame }: { frame: HTMLElement }) {
             uClip: { value: clip },
             uAspect: { value: phone ? ASPECT.phone : ASPECT.web },
           },
+          transparent: true,
           vertexShader: /* glsl */ `
             varying vec2 vUv;
             void main() {
@@ -107,8 +108,12 @@ function Wall({ frame }: { frame: HTMLElement }) {
               // Rounded corners, 6% of the height.
               vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
               vec2 q = abs(p) - vec2(uAspect, 1.0) * 0.5 + 0.06;
-              if (length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.06 > 0.0) discard;
-              gl_FragColor = vec4(texture2D(uMap, vUv).rgb, 1.0);
+              float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.06;
+              // Soft by one screen pixel, so the far panels' corners do not step.
+              float aa = max(fwidth(d), 1e-4);
+              float edge = 1.0 - smoothstep(-aa, aa, d);
+              if (edge <= 0.0) discard;
+              gl_FragColor = vec4(texture2D(uMap, vUv).rgb, edge);
             }
           `,
         })

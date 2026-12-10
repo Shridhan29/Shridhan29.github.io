@@ -16,7 +16,7 @@ export function Experience() {
           key={job.company}
           // The pipeline runs once over the time this entry is read (see stage.ts).
           data-chapter={i === 0 ? '' : undefined}
-          className="card relative p-5 sm:p-8 md:p-10 xl:p-12"
+          className="card tilt-in relative p-5 sm:p-8 md:p-10 xl:p-12"
         >
           {/* A timeline rule that draws down the entry as it scrolls past. */}
           <span
@@ -90,7 +90,7 @@ export function Experience() {
       ))}
 
       <div className="mt-6 grid gap-4 md:grid-cols-2 md:gap-6">
-        <div className="card rounded-2xl p-5 md:p-7">
+        <div className="card tilt-in rounded-2xl p-5 md:p-7">
           <h3 className="mb-4 font-mono text-xs tracking-[0.16em] text-accent-soft uppercase">
             Education
           </h3>
@@ -104,7 +104,7 @@ export function Experience() {
             </div>
           ))}
         </div>
-        <div className="card rounded-2xl p-5 md:p-7">
+        <div className="card tilt-in rounded-2xl p-5 md:p-7">
           <h3 className="mb-4 font-mono text-xs tracking-[0.16em] text-accent-soft uppercase">
             Certifications
           </h3>

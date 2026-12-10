@@ -125,6 +125,8 @@ function Card({ frame }: { frame: HTMLElement }) {
           uLift: { value: 0 },
           uDim: { value: 0 },
         },
+        // Blended only at the rounded edge, which is drawn at partial coverage.
+        transparent: true,
         vertexShader: /* glsl */ `
           varying vec2 vUv;
           void main() {
@@ -158,23 +160,32 @@ function Card({ frame }: { frame: HTMLElement }) {
 
             vec2 p = vUv * uSize;
             float d = box(p - uSize * 0.5, uSize * 0.5, uRadius);
-            if (d > 0.0) discard;
+            // How many of the card's CSS px one screen pixel covers here: turned
+            // away, a card is squeezed, and a fixed-width line would break up.
+            float aa = max(fwidth(d), 0.001);
+            float edge = 1.0 - smoothstep(-aa, aa, d);
+            if (edge <= 0.0) discard;
 
             // Frame: dark glass, a rim that warms to the accent when lifted, and a
-            // faint sheen down from the top edge.
+            // faint sheen down from the top edge. The rim is never thinner than
+            // one and a half screen pixels, so it stays a line at any angle.
             vec3 colour = uFrame + vec3(0.03) * smoothstep(0.0, 1.0, vUv.y);
-            float rim = smoothstep(-1.6, 0.0, d);
+            float width = max(1.6, aa * 1.5);
+            float rim = smoothstep(-width - aa, -width + aa, d);
             colour = mix(colour, mix(uBorder, uGlow, uLift), rim);
 
-            // The screenshot, in its own rounded rectangle inside the frame.
+            // The screenshot, in its own rounded rectangle inside the frame, with a
+            // soft pixel at its edge rather than a hard step.
             vec2 lo = uImage.xy * uSize;
             vec2 hi = uImage.zw * uSize;
             float di = box(p - (lo + hi) * 0.5, (hi - lo) * 0.5, uImageRadius);
-            if (di < 0.0) {
-              vec2 iuv = (p - lo) / (hi - lo);
-              colour = texture2D(uMap, iuv).rgb;
-            }
-            gl_FragColor = vec4(colour * (1.0 - 0.55 * uDim), 1.0);
+            float inside = 1.0 - smoothstep(-aa, aa, di);
+            // Sampled on every pixel, never inside a branch: a branch splits the
+            // 2 × 2 pixel blocks the GPU picks a mip level from, and along the
+            // screenshot's top edge that picked the wrong one and drew a dashed line.
+            vec2 iuv = clamp((p - lo) / (hi - lo), 0.0, 1.0);
+            colour = mix(colour, texture2D(uMap, iuv).rgb, inside);
+            gl_FragColor = vec4(colour * (1.0 - 0.55 * uDim), edge);
           }
         `,
       }),

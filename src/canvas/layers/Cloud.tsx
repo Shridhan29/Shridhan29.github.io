@@ -58,6 +58,8 @@ const FOG_SHEETS = { low: 1, medium: 2, high: 4 } as const
 /** A stage's indicator: dim while it waits, the layer's colour once it has run. */
 const WAITING = new Color(PALETTE.slate)
 const LIVE = new Color()
+/** A waiting stage's outline: enough to read as a box on the dark page. */
+const EDGE_WAITING = new Color(PALETTE.mist).multiplyScalar(0.55)
 
 // Vertical extent of the whole pipeline, for centring and fitting it.
 const TOP = RAIL.top + Math.max(...CONTAINERS.map(([, y]) => y)) + CONTAINER / 2
@@ -89,7 +91,31 @@ export function Cloud({ layer, index }: { layer: Layer; index: number }) {
       clearcoatRoughness: 0.05,
       envMapIntensity: 2.5,
     })
-    const lightGeometry = new BoxGeometry(0.16, 0.03, 0.02)
+    // Every marker's outline in one line set, coloured per vertex so a stage's
+    // outline can light with it: without them the markers were black boxes on a
+    // dark page until they ran.
+    const markerBox = new BoxGeometry(0.4, 0.14, 0.4)
+    const outline = new EdgesGeometry(markerBox)
+    markerBox.dispose()
+    const edgeSource = outline.attributes.position.array as Float32Array
+    const edgePositions = new Float32Array(edgeSource.length * STAGE_Y.length)
+    STAGE_Y.forEach((y, m) => {
+      for (let i = 0; i < edgeSource.length; i += 3) {
+        edgePositions[m * edgeSource.length + i] = edgeSource[i]
+        edgePositions[m * edgeSource.length + i + 1] = edgeSource[i + 1] + y
+        edgePositions[m * edgeSource.length + i + 2] = edgeSource[i + 2]
+      }
+    })
+    outline.dispose()
+    const edgeGeometry = new BufferGeometry()
+    edgeGeometry.setAttribute('position', new Float32BufferAttribute(edgePositions, 3))
+    edgeGeometry.setAttribute(
+      'color',
+      new Float32BufferAttribute(new Float32Array(edgePositions.length), 3),
+    )
+    const edgeMaterial = new LineBasicMaterial({ vertexColors: true, toneMapped: false })
+
+    const lightGeometry = new BoxGeometry(0.3, 0.03, 0.02)
     const lightMaterial = new MeshBasicMaterial({ color: layer.color, toneMapped: false })
 
     // Every container's edges merged into one line set: one draw call for all.
@@ -122,6 +148,8 @@ export function Cloud({ layer, index }: { layer: Layer; index: number }) {
     return {
       markerGeometry,
       markerMaterial,
+      edgeGeometry,
+      edgeMaterial,
       lightGeometry,
       lightMaterial,
       containerGeometry,
@@ -169,6 +197,13 @@ export function Cloud({ layer, index }: { layer: Layer; index: number }) {
         }
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
       }
+      const colours = parts.edgeGeometry.getAttribute('color') as Float32BufferAttribute
+      const perMarker = colours.count / STAGE_Y.length
+      for (let i = 0; i < colours.count; i++) {
+        const c = Math.floor(i / perMarker) < lit ? LIVE : EDGE_WAITING
+        colours.setXYZ(i, c.r, c.g, c.b)
+      }
+      colours.needsUpdate = true
     }
     g.scale.setScalar(Math.min((fit.height * 0.86) / SPAN_H, (fit.width * 0.78) / SPAN_W))
     // Slow crane: looking down on it, turning gently.
@@ -189,6 +224,7 @@ export function Cloud({ layer, index }: { layer: Layer; index: number }) {
           ref={markers}
           args={[parts.markerGeometry, parts.markerMaterial, STAGE_Y.length]}
         />
+        <lineSegments geometry={parts.edgeGeometry} material={parts.edgeMaterial} />
         <instancedMesh
           ref={lights}
           args={[parts.lightGeometry, parts.lightMaterial, STAGE_Y.length]}
